@@ -687,6 +687,7 @@
   title: none,
   header: auto,
   footer: auto,
+  page-offset: 0,
   header-side: "outer",
   number-side: "outer",
   font: tw-fonts,
@@ -731,6 +732,7 @@
     margin: margin,
     header: head,
     footer: foot,
+    page-offset: page-offset,
   )
   set text(font: font)
   // `tw-punct-shift(font: none)` 直接回傳 body，所以這裡無條件安裝（`show` 規則裝在 `if` 塊裡

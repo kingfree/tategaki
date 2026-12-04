@@ -25,6 +25,10 @@
 
 #import "../core.typ": book, tcy, tcy-rule, tcy-off, side-note, inline-note, emphasis-mark, marginal, papers, side-line, upright, upright-image
 
+// `numbering` 是 typst 内建函数，但 `ja-book` 的参数也叫 `numbering`（字符串）会遮住它，
+// 所以在文件作用域先存一份别名（`zh-book` 同理）。
+#let number-fmt = numbering
+
 // ─────────────────────────────────────────────────────────────────────────────
 // ルビ
 // ─────────────────────────────────────────────────────────────────────────────
@@ -638,6 +642,7 @@
   header-gap: auto,
   number: true,
   numbering: "1",
+  page-offset: 0,
   number-side: "outer",
   number-indent: 0pt,
   number-gap: auto,
@@ -693,7 +698,11 @@
     context {
       tcy-off.update(true)
       marginal(
-        content: counter(page).display(numbering),
+        content: if page-offset == 0 {
+          counter(page).display(numbering)
+        } else {
+          number-fmt(numbering, counter(page).get().first() - page-offset)
+        },
         side: number-side,
         indent: number-indent,
         gap: foot-extra,

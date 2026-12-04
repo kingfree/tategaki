@@ -23,6 +23,12 @@
 #import "../core.typ": book, marginal, papers, title-inline
 #import "guji.typ": guji-jiazhu, guji-jiazhu-xu
 
+// 
+umbering 是 typst 内建函数，但 zh-book 的参数也叫 
+umbering（字符串）会把它遮住，
+// 所以先在文件作用域存一份别名。
+#let number-fmt = numbering
+
 // ───────────────────────── 字体 ─────────────────────────
 
 /// 中华书局式用**繁体宋体**（不是楷体）：Noto Serif CJK TC 优先，其次系统里的繁体明体。
@@ -107,6 +113,7 @@
   header-even: auto,
   number: true,
   numbering: "一",
+  page-offset: 0,
   margin: auto,
   body,
 ) = {
@@ -155,7 +162,7 @@
           top + left,
           dx: x,
           dy: ph * 1mm - 16mm,
-          vtext(counter(page).display(numbering)),
+          vtext(if page-offset == 0 { counter(page).display(numbering) } else { number-fmt(numbering, p - page-offset) }),
         )
       }
     })

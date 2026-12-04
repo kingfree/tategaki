@@ -119,6 +119,7 @@
   margin: auto,
   header: none,
   footer: auto,
+  page-offset: 0,
   line-probe: true,
   foreground: none,
   body,
@@ -159,7 +160,13 @@
     footer: if footer == auto {
       context {
         set text(dir: ltr, size: 0.8 * size)
-        counter(page).display()
+        if page-offset == 0 {
+          counter(page).display()
+        } else {
+          // 前置页（封面 / 目录）不计入正文页码：只改**显示**的数，不动计数器
+          // （计数器一动，奇偶页的订口 / 小口就翻，页边内容和版框会错位）。
+          numbering("1", counter(page).get().first() - page-offset)
+        }
       }
     } else {
       footer
