@@ -1,6 +1,6 @@
 [package]
 name = "tategaki"
-version = "0.3.1"
+version = "0.3.2"
 entrypoint = "lib.typ"
 authors = ["Meimei <mei@nijino.tech>"]
 license = "Apache-2.0"
