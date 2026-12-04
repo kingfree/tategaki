@@ -1,6 +1,6 @@
 # tategaki — typst 竖排宏包
 
-竖排（縦組み / 直排）排版：**书籍模板**、**区域预设**（日文 / 港台繁体 / 古籍）、**縦中横**、
+竖排（縦組み / 直排）排版：**书籍模板**、**区域预设**（日文 / 港台繁体 / 古籍 / 中华书局式）、**縦中横**、
 **ルビ / 注音 / 傍注**、**割注 / 夹注（可跨列、跨页断行）**、**着重号 / 圏点 / 专名号 / 傍线**、
 **行取り / 抬頭 / 訓点 / 校勘记 / 牌记 / 书耳 / 印章**、**标点位置校正**、**正立图表**。
 
@@ -20,7 +20,7 @@
 ## 用法
 
 ```typst
-#import "path/to/tategaki/lib.typ": ja-book, tw-book, guji-book, tcy, ruby
+#import "path/to/tategaki/lib.typ": ja-book, tw-book, guji-book, zh-book, tcy, ruby
 
 // 日文（JLReq）
 #show: ja-book.with(paper: "a5", title: [吾輩は猫である])

@@ -25,6 +25,7 @@
   b5: (176, 250),
   b6: (125, 176),
   bunko: (105, 148),
+  d32: (140, 203),
 )
 
 /// 区域预设：语言/地区决定标点风格（内核按 `lang`/`region` 选 JIS / CNS / GB），
@@ -119,6 +120,7 @@
   header: none,
   footer: auto,
   line-probe: true,
+  foreground: none,
   body,
 ) = {
   let p = presets.at(preset)
@@ -145,6 +147,7 @@
     height: ph * 1mm,
     margin: m,
     binding: right,
+    foreground: foreground,
     header: if header == none {
       none
     } else {

@@ -96,20 +96,28 @@ BIN=/path/to/typst tools/run-tests.sh
 <!-- last-run:start -->
 <!-- 本节由 tools/run-tests.sh 生成（数据来自 tests/out/last-run.json），请勿手改。 -->
 
-- 时间：2026-12-05 02:22:58 +0800（耗时 4 s）
+- 时间：2026-12-05 02:53:36 +0800（耗时 10 s）
 - typst：`typst 0.15.1 (695ff9bb)` — `/mnt/c/Users/mei/dsh/.research/vertical-typesetting/bin/typst-vertical.exe`
-- 范围：全部（跳过 `_*.typ` 草稿） · 跳过 examples · ppi 200 · 拼图 否
-- 结果：tests 6/6 · lib 1/1 · examples 0/0 · 拼图 0/0 · 量测 67 条 · **失败 0**
+- 范围：全部（跳过 `_*.typ` 草稿） · ppi 200 · 拼图 否
+- 结果：tests 7/7 · lib 1/1 · examples 7/7 · 拼图 0/0 · 量测 73 条 · **失败 0**
 
 | 文件 | 类型 | 结果 | 耗时 (s) | 量测 | 备注 |
 |---|---|---|---|---|---|
-| `tests/common.typ` | lib | pass | 0.06 | 0 |  |
-| `tests/core.typ` | test | pass | 0.22 | 20 | warn x1 |
-| `tests/guji.typ` | test | pass | 0.38 | 10 | warn x10 |
-| `tests/ja.typ` | test | pass | 0.25 | 15 |  |
-| `tests/kernel.typ` | test | pass | 0.22 | 9 | warn x1 |
-| `tests/note-break.typ` | test | pass | 0.35 | 0 | warn x4 |
-| `tests/tw.typ` | test | pass | 0.30 | 13 | warn x1 |
+| `tests/common.typ` | lib | pass | 0.08 | 0 |  |
+| `tests/core.typ` | test | pass | 0.35 | 20 | warn x1 |
+| `tests/guji.typ` | test | pass | 0.49 | 10 | warn x10 |
+| `tests/ja.typ` | test | pass | 0.37 | 15 |  |
+| `tests/kernel.typ` | test | pass | 0.29 | 9 | warn x1 |
+| `tests/note-break.typ` | test | pass | 0.39 | 0 | warn x4 |
+| `tests/tw.typ` | test | pass | 0.35 | 13 | warn x1 |
+| `tests/zh.typ` | test | pass | 0.29 | 6 |  |
+| `examples/guji.typ` | example | pass | 0.48 | - | 6 png, warn x10 |
+| `examples/ja.typ` | example | pass | 0.54 | - | 12 png, warn x2 |
+| `examples/smoke.typ` | example | pass | 0.39 | - | 1 png, warn x2 |
+| `examples/tw.typ` | example | pass | 0.44 | - | 9 png, warn x1 |
+| `examples/zh.typ` | example | pass | 0.43 | - | 1 png, warn x3 |
+| `examples/guji-samples/daxue-zhangju.typ` | example | pass | 0.92 | - | 25 png, warn x10 |
+| `examples/guji-samples/lunyu-p11-full.typ` | example | pass | 0.40 | - | 1 png |
 
 量测明细（`tests/out/measure.json`）：
 
@@ -165,7 +173,7 @@ BIN=/path/to/typst tools/run-tests.sh
 | `tests/kernel.typ` | `sub` | `[6.0,6.0]` |
 | `tests/kernel.typ` | `shift` | `[10.0,10.0]` |
 | `tests/kernel.typ` | `columns` | `[100.0,60.0]` |
-{"name":"columns-separator","value":[100.0,60.0]}]warning: unknown font family: noto serif cjk jp  ┌─ \\?\C:\Users\mei\dsh\.research\vertical-typesetting\tategaki\tests\kernel.typ:7:40  │7 │ #set text(size: 10pt, lang: "ja", font: ("Harano Aji Mincho", "Noto Serif CJK JP"))  │                                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^]warning: unknown font family: noto serif cjk jp    ┌─ \\?\C:\Users\mei\dsh\.research\vertical-typesetting\tategaki\core.typ:165:17    │165 │   set text(font: p.fonts, lang: p.lang, region: p.region, size: size, dir: ttb)    │                  ^^^^^^^warning: unknown font family: hiragino mincho pron    ┌─ \\?\C:\Users\mei\dsh\.research\vertical-typesetting\tategaki\core.typ:165:17    │165 │   set text(font: p.fonts, lang: p.lang, region: p.region, size: size, dir: ttb)    │                  ^^^^^^^warning: document did not converge within five attempts = hint: see 1 additional warning for more details = hint: see https://typst.app/help/convergence for helpwarning: metadata position did not stabilize    ┌─ \\?\C:\Users\mei\dsh\.research\vertical-typesetting\tategaki\core.typ:499:10    │499 │   let p = me.location().position()    │           ^^^^^^^^^^^^^^^^^^^^^^^^    ·596 │         [#metadata(()) <tategaki-note>]    │           ------------ metadata was created here    │    = hint: the following positions were observed:      - run 1: none      - run 2: none      - run 3: none      - run 4: page 1 at (249pt, 355pt)      - run 5: page 1 at (249pt, 360pt)      - final: page 1 at (249pt, 370pt)| `tests/tw.typ` | `punct` | `{"em":10.0,"stop":["。","，","、","；","：","？","！","．"],"noto-centered":[-0.005,0.0],"noto-corner":[-0.281,-0.28049999999999997]}` |
+{"name":"columns-separator","value":[100.0,60.0]}]warning: unknown font family: noto serif cjk jp  ┌─ \\?\C:\Users\mei\dsh\.research\vertical-typesetting\tategaki\tests\kernel.typ:7:40  │7 │ #set text(size: 10pt, lang: "ja", font: ("Harano Aji Mincho", "Noto Serif CJK JP"))  │                                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^]warning: unknown font family: noto serif cjk jp    ┌─ \\?\C:\Users\mei\dsh\.research\vertical-typesetting\tategaki\core.typ:168:17    │168 │   set text(font: p.fonts, lang: p.lang, region: p.region, size: size, dir: ttb)    │                  ^^^^^^^warning: unknown font family: hiragino mincho pron    ┌─ \\?\C:\Users\mei\dsh\.research\vertical-typesetting\tategaki\core.typ:168:17    │168 │   set text(font: p.fonts, lang: p.lang, region: p.region, size: size, dir: ttb)    │                  ^^^^^^^warning: document did not converge within five attempts = hint: see 1 additional warning for more details = hint: see https://typst.app/help/convergence for helpwarning: metadata position did not stabilize    ┌─ \\?\C:\Users\mei\dsh\.research\vertical-typesetting\tategaki\core.typ:502:10    │502 │   let p = me.location().position()    │           ^^^^^^^^^^^^^^^^^^^^^^^^    ·599 │         [#metadata(()) <tategaki-note>]    │           ------------ metadata was created here    │    = hint: the following positions were observed:      - run 1: none      - run 2: none      - run 3: none      - run 4: page 1 at (249pt, 355pt)      - run 5: page 1 at (249pt, 360pt)      - final: page 1 at (249pt, 370pt)| `tests/tw.typ` | `punct` | `{"em":10.0,"stop":["。","，","、","；","：","？","！","．"],"noto-centered":[-0.005,0.0],"noto-corner":[-0.281,-0.28049999999999997]}` |
 | `tests/tw.typ` | `lines` | `{"wrap-xian":[30.0,25.0],"wrap-box":[30.0,40.0],"wrap-shu":[30.0,25.0]}` |
 | `tests/tw.typ` | `bopomofo` | `{"group":[30.0,10.0],"mono":[20.0,10.0]}` |
 | `tests/tw.typ` | `bopomofo-pos` | `{"base":[377.00787401574803,42.51968503937008],"n1":[382.00787401574803,45.01968503937008]}` |
@@ -177,4 +185,9 @@ BIN=/path/to/typst tools/run-tests.sh
 | `tests/tw.typ` | `tcy` | `{"tcy38":[10.0,10.0],"with-gap":[45.0,10.0],"no-gap":[40.0,10.0],"latin":[20.0,10.0],"side":[13.319999999999999,10.0]}` |
 | `tests/tw.typ` | `kinsoku` | `{"closing":[20.0,40.0],"period":[20.0,40.0]}` |
 | `tests/tw.typ` | `spread-single` | `[10.0,25.0]` |
-{"name":"spread-double","value":[10.0,26.25]}]warning: unknown font family: noto serif tc    ┌─ \\?\C:\Users\mei\dsh\.research\vertical-typesetting\tategaki\core.typ:165:17    │165 │   set text(font: p.fonts, lang: p.lang, region: p.region, size: size, dir: ttb)    │                  ^^^^^^^<!-- last-run:end -->
+{"name":"spread-double","value":[10.0,26.25]}]warning: unknown font family: noto serif tc    ┌─ \\?\C:\Users\mei\dsh\.research\vertical-typesetting\tategaki\core.typ:168:17    │168 │   set text(font: p.fonts, lang: p.lang, region: p.region, size: size, dir: ttb)    │                  ^^^^^^^| `tests/zh.typ` | `zh-note-4` | `[1.0,1.0]` |
+| `tests/zh.typ` | `zh-note-6` | `[1.5,1.0]` |
+| `tests/zh.typ` | `zh-heading` | `[5.3999999999999995,1.0]` |
+| `tests/zh.typ` | `zh-indent-2` | `[2.0,0]` |
+| `tests/zh.typ` | `zh-zhi` | `[6.5,2.56]` |
+| `tests/zh.typ` | `zh-note-xu-cells` | `[6.5,1.0]` |<!-- last-run:end -->

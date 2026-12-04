@@ -7,7 +7,7 @@
 //! 入口把 `core.typ`（与语言无关的原语）和 `presets/*.typ`（各语言的默认值）一起导出：
 //!
 //! ```typst
-//! #import "path/to/tategaki/lib.typ": book, tcy, ruby, ja-book, tw-book, guji-book
+//! #import "path/to/tategaki/lib.typ": book, tcy, ruby, ja-book, tw-book, guji-book, zh-book
 //! #show: ja-book.with(paper: "a5")
 //! 明治#tcy[38]年、#ruby("吾輩", "わがはい")は猫である。
 //! ```
@@ -20,8 +20,10 @@
 //! - `presets/ja.typ`：日文（JLReq）。
 //! - `presets/tw.typ`：港台繁体（CLReq / 教育部标点手册）。
 //! - `presets/guji.typ`：古籍线装书版式。
+//! - `presets/zh.typ`：中华书局式繁体竖排（新編諸子集成）。
 
 #import "core.typ": *
 #import "presets/ja.typ": *
 #import "presets/tw.typ": *
 #import "presets/guji.typ": *
+#import "presets/zh.typ": *
