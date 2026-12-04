@@ -1,0 +1,233 @@
+# 古籍预设 `presets/guji.typ`（线装书版式）
+
+在 `tategaki` 的竖排内核之上，用**纯用户态**原语复刻线装书版式：版框、界行、版心、
+书耳、牌记、题签、夹注、句读、圈点、眉批、旁批、校勘符号与校语、抬頭、訓点、印章、
+侧线、书影。
+
+- 样张：`examples/guji.typ`（6 页，覆盖全部功能与版框 / 版心 / 界行各型）
+- 真实古籍试排：`examples/guji-samples/lunyu-p11-full.typ`（《論語集註》国家图书馆影像第 11 页左半叶）
+- 排印测试：`tests/guji.typ`（断言失败 = 编译失败）
+- 进度与实测记录：`docs/wip/guji-full.md`
+
+## 几何模型
+
+内核在**转置坐标系**里排版（`measure` 的 width = 沿行方向 = 页面上向下，height = 行厚 =
+页面上的列宽），页面层最后把整个区域顺时针转 90°。所以：
+
+| 页面上的量 | 公式 |
+|---|---|
+| 正文区宽（流式区域） | `列数 × 行送 − (行送 − 字号)` = `列数 × 行送 − 行间` |
+| 正文区高 | `每列字数 × 字号` |
+| 第 `k` 条界行线的 x | `正文区右缘 + 行间/2 − k × 行送` |
+| 第 `k` 列字面框 | `[正文区右缘 − k × 行送 − 字号, 正文区右缘 − k × 行送]` |
+| 版框内缘 | 左右 = 列格 ± 版心宽（版心在书口侧），上下 = 正文区上下 |
+
+界行格（相邻两条界行线之间）的中心 = 列心，所以**界行与实际列位逐列对齐**。
+`tests/guji.typ` 逐列断言这一点，并用 `here().position()` 核对内核实际排出的列位。
+
+**页边距必须传 `margin: auto`**（或与 `guji-geometry` 算出的值一致），否则版框与正文会错位。
+
+### 行内盒的写法（内核实测）
+
+竖排文字行的厚度 = 1em 且 **A = D = 0.5em**（`measure("字")` 在 KaiTi / Noto TC / Harano /
+SimSun / PMingLiU 上都是 `h = 12pt, baseline = 6pt`）；内核把行内盒的厚度方向**居中在行的
+基线上**，`baseline` 只影响行厚（A / D），不影响盒子的位置。所以本预设里所有行内构件
+都写成：
+
+```typst
+box(width:, height: 1em, baseline: 50%, place(top + left, dx:, dy:, …))
+```
+
+即 `guji-cell`——盒子与字面框完全重合、不撑厚行；比 1em 厚的内容（夹注的两小列、旁批…）
+用 `place` 定位。
+
+**不要用 `box(baseline: 50%, …)` 包 auto 高度的内容**（例如 `stack(dir: ttb, …)` 排的两小列）：
+盒高变成内容的厚度，A = D = 高度/2，行会被撑厚半格——旧的 `guji-jiazhu` 就是这样把整行
+撑厚 0.5em、后面的列整体偏离界行（已重写）。`stack` 本身没问题：`core.typ` 的
+`inline-note` 用 `baseline: horizon` + `set par(leading: 0pt)`，实测不撑厚行
+（`examples/out/guji/_probe32.typ` 逐个变体量过）。
+
+`place(top + left, dx, dy, …)` 的原点 = 盒子的沿行起点（页面上方）与页面右缘的交点；
+`dx > 0` 向页面**下**（行尾），`dy > 0` 向页面**左**（`dy < 0` 出台到右侧行间）。
+
+## 版框 / 版心 / 界行各型
+
+| `guji-book` 参数 | 取值 | 效果 |
+|---|---|---|
+| `frame` | `"double"`（默认） | 四周双边，外粗内细 |
+| | `"single"` | 单边（几何里 `frame-gap` 自动取 0，版框贴着正文区） |
+| | `"left-right"` | 左右双边：上下单线、左右双线 |
+| | `none` | 不画版框 |
+| `banxin` | `true`（默认） | 画版心，象鼻按 `xiangbi` / `xiangbi-width` |
+| | `false` / `none` | 不画版心 |
+| | `"baikou"` | 白口（无象鼻） |
+| | `"xiheikou"` | 细黑口（象鼻宽 0.22 版心宽） |
+| | `"daheikou"` | 大黑口（象鼻宽 0.7 版心宽） |
+| `yuwei` | `"double"`（默认） | 双鱼尾 |
+| | `"single"` / `"upper"` | 单鱼尾（只有上鱼尾） |
+| | `none` | 无鱼尾 |
+| `jiehang` | `auto`（默认） | 用 `rules` / `rule-color` |
+| | `"wu"` | 乌丝栏（墨线界行） |
+| | `"zhu"` | 朱丝栏（朱线界行） |
+| | `none` | 无界行 |
+
+版心题名 / 卷次 / 页码：书名与卷次用 `title` / `volume`（或 `juan:` 数字，自动写成
+「卷 + 汉数字」），页码用 `page-numbering`（默认汉字数字 `"一"`）。汉数字由 `guji-hansu`
+生成（10–19 省略十位的「一」，中间只缺一位时省略零）。
+
+## 函数表
+
+### 模板与几何
+
+| 函数 | 签名与默认值 | 依据 |
+|---|---|---|
+| `guji-book` | `guji-book(paper: "a5", font-size: 12pt, chars-per-line: 20, lines: 8, line-pitch: 1.8, font: guji-fonts, lang: "zh", region: "TW", punctuation: "none", punct-fix: false, judou-color: auto, frame: "double", frame-stroke: 1pt, frame-inner-stroke: 0.4pt, frame-gap: 1.5pt, frame-pad: 0pt, rules: true, rule-stroke: 0.4pt, rule-color: black, jiehang: auto, banxin: true, banxin-side: "auto", banxin-width: 1.5, title: none, volume: none, juan: none, page-numbering: "一", xiangbi: true, xiangbi-width: 0.3, yuwei: "double", yuwei-height: 0.9em, upper-ratio: 0.26, middle-ratio: 0.58, title-size: 0.8em, small-size: 0.55em, shuer: none, shuer-side: "auto", shuer-size: 0.5em, margin: auto, line-probe: true, ink: black, zhu: guji-zhu-default, paper-color: white, body)` | 版框 / 界行 / 版心各型见上表；`punctuation`: `"none"` 白文、`"modern"` 保留现代标点、`"judou"` 转成句读号；`zhu` 是批注 / 圈点 / 句读 / 校勘 / 侧线的默认朱色（朱墨套印）；`line-probe` 给每个段落装 `note-par` 探针（可断夹注靠它量「本行剩余」，与 `core.typ` 的 `book` 一致） |
+| `guji-geometry` | `guji-geometry(size: 12pt, chars-per-line: 20, lines: 8, line-pitch: 1.8, banxin-width: 1.5, frame-pad: 0pt, frame-gap: 1.5pt, page: (148mm, 210mm), banxin: true, banxin-side: "auto")` → `(pw, ph, size, pitch, lead, w, h, bw, pad, gap, frame-w, frame-h, banxin, banxin-side, margin)` | 天头约占余幅六成（`top = rest-v × 0.62`），版框水平居中、书口侧让出版心 |
+| `guji-frame-now` | `guji-frame-now(g, margin: auto, banxin: auto, banxin-side: auto)` → `(odd, ml, mr, side, n, xr, xl, bw, fx0, fx1, fy0, fy1, text-right, text-left, text-top, text-bottom)`；**只能在 `context` 里调用** | 右綴じ：奇数页订口在右、书口在左，版心在书口侧 |
+| `guji-page-bg` | `guji-page-bg(g, margin: none, frame: "double", …)` | 画在页面背景（横排坐标系，原点 = 页面左上角） |
+| `guji-banxin` | `guji-banxin(x: 0pt, y: 0pt, w: 1em, h: 10em, title: none, volume: none, page-number: none, xiangbi: true, xiangbi-width: 0.3, yuwei: "double", yuwei-height: 0.9em, upper-ratio: 0.26, middle-ratio: 0.58, title-size: 0.8em, small-size: 0.55em, unit: 1em)` | 版心上比 0.26 / 中比 0.58（刻本常见比例） |
+| `guji-yuwei` | `guji-yuwei(w, h, notch: "bottom", depth: 0.5, span: 0.62)` | 鱼尾缺口 |
+| `guji-vtext` | `guji-vtext(body, size: 1em, fill: black)` | 背景 / 前景里画竖排文字（顺时针转 90°） |
+
+### 行内构件
+
+| 函数 | 签名与默认值 | 依据 |
+|---|---|---|
+| `guji-cell` | `guji-cell(width: 0pt, dx: 0pt, dy: 0pt, body)` | 行内盒底座（1em 厚、`baseline: 50%`） |
+| `guji-jiazhu` | `guji-jiazhu(right, ..rest)`；`size: 0.5em`、`fill: black`、`bracket: true`（`true` / `false` / `none` / `"open"` / `"close"` / `(open:, close:)`）、`breakable: false` | 夹注：两小列齐头并排、括弧 2 倍注文字号；传统双行夹注**不带括号**（严耕望《治史经验谈》：括号是后来排印加的）。`breakable: true` 时转调 `core.typ` 的 `inline-note(..., row-align: "start", breakable: true)`：放不下时第一段（带开括弧）排在本列末尾，其余从下一列列首接着排 |
+| `guji-jiazhu-xu` | `guji-jiazhu-xu(body, cells: auto, size: 0.5em, bracket: true, fill: black)` | 跨列续注：显式拆成两块，第一块填满当前列余白，第二块从下一列列首起 |
+| `guji-judou-mark` | `guji-judou-mark(kind: "circle", size: 0.32em, color: auto, stroke: 0.045em)` | 句读号：落在上一字右下（沿行上 0.15em、右格线内 0.20em），零宽 |
+| `guji-judou` | `guji-judou(body, color: auto, size: 0.32em, drop: true)` | 句读模式（可当 show 规则）：句＝小圈、读＝小点 |
+| `guji-quandian` | `guji-quandian(body, kind: "ju", color: auto, size: 0.32em, stroke: 0.045em)`；`kind`: `"ju"` 句圈 ○ / `"dou"` 读点 、 / `"zhu"` 朱笔圈点（强制朱色）/ `"zhuozhong"` 着重圈 ◎（逐字排在字右侧行间） | 元明刻本「句读符号…均加于正文右侧」；清人归有光朱、黄、黑、青四色圈点 |
+| `guji-meipi` | `guji-meipi(body, size: 0.5em, color: auto, frame-top: auto, gap: 0.2em)` | 眉批：天头小字，与所在正文列对齐，零宽 |
+| `guji-pangpi` | `guji-pangpi(body, size: 0.5em, color: auto, side: "right", shift: 0pt)` | 旁批：行间小字，与所批文字对齐，不撑厚行；「旁批位于正文行间，有旁批的评点本一般会取消栏线」 |
+| `guji-xian` | `guji-xian(body, side: "right", double: false, color: auto, stroke: 0.5pt, gap: auto)` | 侧线（书名号 / 私名号）：走 `core.typ` 的 `side-line`（内核 `underline` / `overline`，可跨列断开）。1919 年国语统一筹备会：私名号「于名字的左边加一条直线。向来我们都用在右边」 |
+| `guji-image` | `guji-image(path, width: auto, height: auto, fit: "cover", alt: none, block: false)` | 书影 / 版画：页面上正立（`core.typ` 的 `upright`）；`width` / `height` 是页面上的横 / 纵 |
+
+### 校勘
+
+| 函数 | 签名与默认值 | 依据 |
+|---|---|---|
+| `guji-jiaochou-tuowen` | `guji-jiaochou-tuowen(n: 1, size: 1em, stroke: 0.5pt, color: auto)` | 脱文（阙文）□，一格一个；出土文献释文凡例「□ 表示未能释出的字，一字一□」 |
+| `guji-jiaochou-yanwen` | `guji-jiaochou-yanwen(body, color: auto, dots: 3, size: 0.09em)` | 衍文：字旁三点；《爱日斋丛抄》「於误字旁注三点」 |
+| `guji-jiaochou-daowen` | `guji-jiaochou-daowen(body, color: auto, size: 0.45em)` | 倒文：两字间书「乙」；《爱日斋丛抄》「倒者，於两字间书『乙』字」 |
+| `guji-jiaochou-wuzi` | `guji-jiaochou-wuzi(body, color: auto, stroke: 0.045em, grow: 0.12em)` | 误字：圈；馆中校书「或衍字，以雌黄圈」 |
+| `guji-jiaochou-charu` | `guji-jiaochou-charu(body, color: auto, size: 0.5em, mark: "∧")` | 插入：∧ + 插入的小字（右侧行间）；「少者，於字侧添入」 |
+| `guji-jiaochou` | `guji-jiaochou(body, where: "lanwai", pos: "tiantou", size: 0.5em, color: auto, heading: none, new-column: true, bracket: false)` | 校语三种位置：`"lanwai"` 栏外（`pos`: `"tiantou"` 天头 / `"dijiao"` 地脚 / `"bianlan"` 边栏）、`"juanmo"` 卷末（可带标题）、`"jiazhu"` 夹注 |
+| `guji-que` | `guji-que(n: 1, size: 1em, stroke: 0.5pt, color: black)` | 阙文（缺字）：正文里的 □ 格，墨色 |
+
+### 抬頭 / 訓点
+
+| 函数 | 签名与默认值 | 依据 |
+|---|---|---|
+| `guji-taitou` | `guji-taitou(kind: "line", n: 1)`；`kind`: `"line"` 平抬（另起一行顶格）/ `"space"` 空格（行内空 n 格）/ `"shift"` 挪抬（行内上移 n 格）/ `"single"` `"double"` `"triple"` 单抬双抬三抬（另起一行并提高 1/2/3 格） | 教育部《重編國語辭典修訂本》「挪抬：原行空一格再写」；《國語辭典》「平抬：换行顶格再写」；道光二十九年《科场条例》三抬 / 双抬 / 单抬字样 |
+| `guji-kaeri` | `guji-kaeri(base, mark: "レ", size: 0.5em, color: black, gap: 0.05em)` | 返り点：字**左下**（「返り点は、それぞれ返読する漢字の左下に、小さくつける」）；`一二三` 横画正立、`レ` 侧排 |
+| `guji-okuri` | `guji-okuri(base, kana, size: 0.5em, color: black, gap: 0.05em)` | 送り仮名：字**右下**（「漢文訓読において、漢字の右下に小さく付したカタカナ」） |
+| `guji-kunten` | `guji-kunten(base, kana: none, mark: none, size: 0.5em, color: black, gap: 0.05em)` | 同时加返り点（左下）与送り仮名（右下） |
+| `guji-kaeri-mark` | `guji-kaeri-mark(mark, size: 0.5em, color: black)` | 返り点字面的方向处理 |
+
+訓读文的句读点（、。）用内核的竖排位置（字面框右上），`punctuation: "modern"` 保留即可。
+
+### 书耳 / 牌记 / 题签 / 印章
+
+| 函数 | 签名与默认值 | 依据 |
+|---|---|---|
+| `guji-shuer` | `guji-shuer(body, side: "auto", size: 0.5em, stroke: 0.4pt, pad: 0.15em, fill: black)` | 书耳：版框上角（天头、**版心对侧**）的小方框。术语在线「古籍版框外边左上方或右上方的小方格」；《中国书籍装帧艺术史》「在版框左右两边栏外上角…单页码为书名，双页码为篇名」；周越然《版本与书籍》「附于下半叶（版外）左首上角」。画在页面前景（背景在正文之前排版，读不到正文里登记的状态） |
+| `guji-shuer-face` / `guji-shuer-at` | `guji-shuer-face(body, size: 6pt, stroke: 0.4pt, pad: 1.5pt, fill: black, width: auto)`；`guji-shuer-at(f, g, body, side: "right", …)` | 书耳的盒子与定位（绝对长度） |
+| `guji-paiji` | `guji-paiji(body, width: auto, height: auto, cols: 1, size: 1em, line-pitch: 1.6, stroke: 0.5pt, double: false, pad: 0.3em, fill: black)` | 牌记：带墨框的刻书牌记，块级（独占一列）。故宫博物院「四周围以墨框者称为牌记…多为长方形…一般置于封面页的后半页，也有置于序末、目录末、某卷末或书末的」。`width` / `height` 是牌记在页面上的横 / 纵 |
+| `guji-tiqian` | `guji-tiqian(body, size: 1.6em, width: auto, stroke: 0.6pt, double: true, pad: 0.3em, fill: black, at: "top-left", inset: (x: 14mm, y: 12mm))` | 题签：封面左上角的狭长签条。中华书局「书衣左上角，往往粘贴着一枚狭长的签条」；「离天头和前口各约8～12mm」 |
+| `guji-seal` | `guji-seal(content, kind: auto, size: auto, cols: auto, rows: auto, preset: none, color: "zhusha", text-color: auto, inline: false)` | 方印 / 长方印：朱文（红框红字）/ 白文（红底白字），印文**右起直行**；`size` 是长边 |
+| `guji-seal-at` | `guji-seal-at(content, kind: auto, size: auto, cols: auto, rows: auto, preset: none, color: "zhusha", text-color: auto, page: auto, x: 0pt, y: 0pt, dx: 0pt, dy: 0pt)` | 在页面任意位置钤印（画在页面前景，不占正文位置） |
+| `guji-seal-presets` | `name` 姓名印（朱文、2.0cm、2 列）/ `zi` 字号印（朱文、1.6cm、1 列）/ `cang` 藏书印（白文、2.4cm、2 列） | 藏书印实测 2.1×2.1 / 2.6×1.3 / 2.9×1.8 cm（书格）；「朱文印一般边长 1.5 厘米左右，白文印 2.5 厘米左右」（《篆刻学》） |
+| `guji-seal-inks` | `zhusha` 朱砂 `#C8102E` / `zhuhong` 朱红 / `yinni` 印泥 / `nijin` 泥金 / `qing` 青 / `mo` 墨 | 印泥色 |
+
+### 字体与工具
+
+| 函数 / 常量 | 说明 |
+|---|---|
+| `guji-fonts` | 楷体优先的候选链（TW-Kai → KaiTi → STKaiti → Noto Serif CJK TC → PMingLiU → SimSun …） |
+| `guji-fonts-kai` / `guji-fonts-song` / `guji-fonts-fangsong` | 楷体 / 宋体明体 / 仿宋的候选链 |
+| `guji-hansu(n, formal: false)` | 汉数字（0–9999） |
+| `guji-abs(l)` | 把长度换成绝对长度（相对部分按当前字号解析）；**只能在 `context` 里调用** |
+| `guji-as-str(c)` | content → str（单个 text 元素）；逐字处理的函数用它 |
+| `guji-split-n(s, cols: 2)` | 把字符串拆成 `cols` 列 |
+| `guji-resolve-zhu(c)` | `auto` 时读 `guji-book` 写入的朱色；**只能在 `context` 里调用** |
+| `guji-ink(c)` | 印泥色键名 → 颜色 |
+| `guji-mark-gap` | 行间标记到字面框的间距（0.08em） |
+| `guji-zhu-default` | 朱色默认值 `#C8102E` |
+| `guji-punct-shifts` / `guji-punct-shift(shifts, body)` | 标点位置校正（默认不启用，见 `guji-book` 的 `punct-fix`） |
+| `guji-frame-top` / `guji-frame-bottom` / `guji-paper` / `guji-zhu` / `guji-geom` / `guji-seals` / `guji-furniture` | 状态（`guji-book` 写入，各函数读取） |
+
+## 依据（出处）
+
+- 版框 / 界行 / 版心 / 鱼尾 / 象鼻 / 黑口白口 / 书耳：
+  [北京大学《古籍版式》](https://gwh.pku.edu.cn/info/1159/1203.htm)；
+  蔺德生、赵萍《古今图书收藏指南》「古籍图书知识——版本术语」
+  （[PDF](https://bianke.cnki.net/lixiaoyanad/lixiaoyansiku/kj/%b9%c5%bc%ae%cd%bc%ca%e9%b0%e6%b1%be%ca%f5%d3%ef.pdf)）；
+  [泉州市图书馆《古籍版式与结构》](http://www.qzlib.com.cn/fw/lfjc/escwxhb/tqxx/202501/W020250111615533116558.pdf)；
+  余嘉锡《书册制度补考·朱丝栏界行》（界行「或织，或画，或朱，或墨」）。
+- 书耳：术语在线（图书馆·情报与文献学名词）；《中国书籍装帧艺术史》；周越然《版本与书籍》。
+- 牌记：[故宫博物院](https://www.dpm.org.cn/lemmas/244389.html)。
+- 题签：[中华书局《鱼尾、象鼻、天头、地脚……这些线装书术语都是指什么？》](http://zhbc.com.cn/zhsj/wap/news/info.html?newsid=297ec13d99cca7880199cd1809ec001d)。
+- 校勘符号：《爱日斋丛抄》；陶安あんど《嶽麓秦簡《僞獄等狀四種》釋文注釋》凡例。
+- 圈点：[《书籍中使用句读符号当然是一件极有意义的事》](http://183.214.211.146:28081/web/downFile.aspx?id=20079)。
+- 旁批 / 眉批 / 夹批：[华东师大《论小说评点的「物质文化」》](https://xbzs.ecnu.edu.cn/EN/article/downloadArticleFile.do?attachType=PDF&id=13255)。
+- 抬頭：教育部《重編國語辭典修訂本》；《國語辭典》；维基百科「抬頭」（道光二十九年《科场条例》）。
+- 訓点：[J-STAGE《唐詩作品の本文フルテキスト…》](https://www.jstage.jst.go.jp/article/jsik/32/1/32_2022_002/_pdf/-char/ja)；
+  [researchmap 论文（返り点位置）](https://researchmap.jp/kk8083/published_papers/2287349/attachment_file.pdf)；
+  Wikipedia「送りがな」。
+- 印章：[书格《图书馆藏书印尺寸测量举例》](https://www.shuge.org/meet/topic/165334/)；《篆刻学》。
+- 夹注：严耕望《治史经验谈》。
+- 侧线 / 私名号：1919 年国语统一筹备会《请颁行新式标点符号议案（修正案）》。
+
+## 已知局限
+
+- **夹注是不可断的行内盒**：一列排不下时整体移到下一列，行末留白；需要跨列流动时用
+  `guji-jiazhu-xu`（显式拆成两块）或 `guji-jiazhu(breakable: true)`（自动拆，见下）。
+  夹注的长度不是整数格（两小列各 n 字时长度 = `2 + ⌈n/2⌉ × 0.5` 格），夹注之后的正文会
+  跟着偏移——这是刻本夹注的真实样子。
+- **`breakable: true` 的两个坑**（都实测过）：
+  - 括弧：`core.typ` 的 `inline-note` 默认把括弧当普通文本排，会被内核按「行首 / 行末约物」
+    压成各半格（`inline-note(("一二三四", "甲乙丙"), row-align: "start")` 量得 3 格）；
+    `bracket-box: true`（core 22:38 起）把括弧放进固定宽度的盒子，量得 4 格，与 `guji-jiazhu`
+    的不可断版本一致——本预设的 `breakable: true` 分支传的就是 `bracket-box: true`。
+  - 真的拆段时，typst 的 introspection 不收敛：`document did not converge within five attempts` +
+    `core.typ:499: metadata position did not stabilize`（最终布局是对的：跨列、不撑厚行，
+    `tests/guji.typ` 有断言）。最小复现：`examples/out/guji/_probe36.typ`（直接用 core 的
+    `inline-note(breakable: true)`、**默认括弧**，不经过本预设）。放得下不拆段时没有这个警告；
+    本预设传 `bracket-box: true` 时，`tests/guji.typ` 第 9 节的拆段断言不再报警告。
+  - 拆段时 core 用 `linebreak(justify: true)` 断行，会把首行**拉伸对齐**——古籍预设里
+    `justify: false` 是刻意的（列排不满时留白、不拉开字距），所以拆段的那一列字距会被拉开。
+    样张第 3 页的演示因此停在「整条注移到下一列列首」（不拆段、无警告）。
+  - 不要在文档里 `measure` 一个可断夹注：`inline-note(breakable: true)` 会 `note-counter.step()`，
+    被量过但没排进文档的夹注会让后面所有夹注的序号错位、退化成不可断。
+- **行间标记会压到界行线**：行间宽度 = `行送 − 字号`（默认 0.8em），界行线在行间正中，
+  标记贴着字面框放，占的是「字与界行线之间」的半格（默认 0.4em）。訓点（0.5em）、旁批、
+  插入小字比半格宽，会压到界行线上——刻本里「有旁批的评点本一般会取消栏线」，
+  这类页面请用 `jiehang: none` 或加大 `line-pitch`。
+- **书耳 / 题签 / 印章画在页面前景**（背景在正文之前排版，读不到正文里登记的状态），
+  所以它们会盖住天头里的眉批——两者要错开。
+- **旁批写在第 0 列右侧会压到版框线上**（第 0 列右侧只有半个行间）。
+- `guji-taitou(kind: "shift")` 按「行内上移」实现，只用在行首或前面字数少于 `n` 的地方，
+  否则会压到前面的字。按《重編國語辭典修訂本》，挪抬是「原行空一格再写」，与 `"space"` 同义。
+- 字体链只是候选：全字庫正楷體（TW-Kai）在这台机器上没有，实际落到 KaiTi / STKaiti /
+  Noto Serif CJK TC；缺字由 typst 按覆盖率回退，需要手动标记时用 `guji-que`。
+- 竖排下不画下划线与删除线（内核限制）；侧线走内核的 `underline` / `overline`。
+
+## 需要 lead 做的事（内核 / 公共层）
+
+1. **公共层 `core.typ`**：`punct-shift` 用了 typst 没有的 `regex-escape`，一调用就报错
+   （`guji-punct-shift` 是本地替代）。
+2. **公共层 `core.typ`**：`side-line` 的 `offset` 在竖排下的语义（离字面框的距离）值得写进文档。
+3. **公共层 `core.typ`**：`inline-note(breakable: true)` 的两个问题（都已复现）：
+   - 真的拆段时 introspection 不收敛（`metadata position did not stabilize`，`core.typ:499`）。
+     最小复现 `examples/out/guji/_probe36.typ`：15 字 + 19 字注，20 字/列。`note-line-info`
+     取的是页面上**第一个**段落探针（`lines.first()`），且 `used = p.y − lp.y` 用的是注音
+     metadata 的页面 y；拆段后 metadata 在第一段的盒子里，位置在两轮之间会变。
+   - `note-counter.step()` 在 `measure()` 里也会执行，被量过但没排进文档的可断夹注会让后面
+     所有夹注的序号错位（`id > notes.len()` → `info == none` → 退化成不可断）。
+   - 括弧被内核按「行首 / 行末约物」压成各半格（合计 1 格），与本预设不可断夹注的 2 格不一致；
+     建议 `inline-note` 把括弧放进固定宽度的 `box`（见 `guji-jiazhu` 的实现）。
+4. **文档**：竖排行内盒的两条规则值得写进内核 / 公共层文档——
+   `baseline` 只影响行厚不影响位置；`box(baseline: 50%, …)` 包 auto 高度的内容会把行撑厚
+   （`baseline: horizon` 或固定 `height: 1em` + `place` 才安全）。

@@ -16,3 +16,4 @@ examples/*.pdf
 
 examples/out/
 bench/guji-samples/
+tests/out/

@@ -9,11 +9,13 @@
 |---|---|
 | `papers` / `presets` | 纸张表（毫米）与区域预设（语言 / 地区 / 字体链） |
 | `tate(body)` | 只把作用域切成竖排 |
+| `upright(body)` / `upright-image(path, ...)` | 把内容 / 图片在页面上正立（抵消页面层的 90° 旋转） |
+| `side-line(body, side:, stroke:, offset:)` | 行间线：`"left"` = `overline`（专名号 / 书名号 / 傍线在左），`"right"` = `underline`（傍线 / 着重线在右）；可跨列断开 |
 | `book(...)` | 竖排书籍模板：右綴じ、奇偶页镜像页边距、字詰め / 行数、行送、横排页眉与页码 |
-| `tcy(body)` | 縦中横（2–3 位数字横排塞进一格） |
-| `tcy-rule(enable:, digits:, min-digits:, pattern:, body)` | 自动縦中横的 show rule |
+| `tcy(body, fit:)` | 縦中横（2–3 位数字横排塞进一格）；`fit: "shrink"`（默认）盒子恒为 1zw × 1zw，`"extend"` 不缩放、厚度取自然宽度 |
+| `tcy-rule(enable:, digits:, min-digits:, pattern:, gap:, body)` | 自动縦中横的 show rule；`gap` 在盒子前后各加一段弱空格（行首行末自动消失），用于 CLReq 2.1.3 的中西文间距 |
 | `ruby(base, reading, size:)` | 简单注音（占行内位置） |
-| `side-note(base, reading, kind:, size:, side:, spread:, align:)` | 旁注引擎：注音层 `place` 到盒外，不撑厚行；长度不等时按 2:1 调整字间 |
+| `side-note(base, reading, kind:, size:, side:, spread:, align:, offsets:)` | 旁注引擎：注音层 `place` 到盒外，不撑厚行；长度不等时按 2:1 调整字间；`offsets` 给每个注音项一个 `(dx, dy)` 偏移（注音调号定位用） |
 | `inline-note(body, size:, bracket:, bracket-scale:, gap:)` | 行内双行小注（割注 / 夹注） |
 | `emphasis-mark(body, mark:, size:, side:)` | 着重号 / 圏点 |
 | `marginal(content:, odd:, even:, side:, binding:, indent:, gap:, v:, size:, only:)` | 柱 / 页码等页边内容，按奇偶页对齐小口或订口 |
@@ -22,22 +24,33 @@
 
 两个容易踩的点：
 
-- `punct-shift` 用 `move`，**不改变占位宽度**，被包住的标点**不再参与内核的 CLReq 标点挤压**。
+- `punct-shift` 用 `move`，**不改变占位宽度**；实测被包住的标点**仍会参与**内核的 CLReq 标点挤压
+  （「あ。」「あ。。」「「あ」」加不加它量到的宽度完全相同），所以它只挪字形、不影响断行与行内对齐。
+  位移值的单位是 em 的**数字**（`(0.5, 0)`，不是 `(0.5em, 0em)`）。
 - 页眉 / 页脚会继承正文的所有 show rule。要让它们不受 `tcy-rule` 影响，在页边内容外面包一层
   `context { tcy-off.update(true); marginal(...) }`。
 
 ## 日文 `presets/ja.typ`（JLReq）
 
-| 函数 | 说明 | 默认值与依据 |
-|---|---|---|
-| `ja-book(...)` | 日文书籍模板 | 行送 1.7zw（JLReq 2.5.2：行间要容纳 1/2 字号的ルビ / 圏点）；柱在天头小口、ノンブル在地侧小口（JLReq 2.6.1）；`header-gap: auto` = 1em（JLReq 2.6.1 a）；2 位数字自动縦中横（JLReq 3.2.5） |
-| `ja-ruby-mono(base, readings)` | モノルビ（3.3.5） | 注音在右、1/2 字号 |
-| `ja-ruby-jukugo(base, readings)` | 熟語ルビ（3.3.7） | 任一注音 ≥3 字时退化为グループルビ |
-| `ja-ruby-group(base, reading)` | グループルビ（3.3.6） | 长度不等时按 2:1 调整字间 |
-| `ja-warichu(body)` | 割注（3.4.2） | 两行小字、行间 0、括弧（ ）为注文字号的 2 倍 |
-| `ja-kenten(body)` | 圏点（3.3.9） | ゴマ点 `﹅`、在右、1/2 字号 |
+完整说明（每个函数的参数、默认值、规范条文号、已知局限）见 [`docs/preset-ja.md`](preset-ja.md)。
+这里是速查表：
 
-样张：`examples/ja.typ`（4 页，含ルビ / 縦中横 / 割注 / 圏点 / 柱 / ノンブル）。
+| 函数 | 说明 | 依据 |
+|---|---|---|
+| `ja-book(...)` | 日文书籍模板：右綴じ、奇数页在左、柱在天头小口、ノンブル在地侧小口、行送 1.7zw、2 位数字自动縦中横；`numbering: "一"` 支持汉数字页码 | JLReq 2.2.3 / 2.6.1 / 2.6.2 / 2.6.3 / 3.2.5 |
+| `ja-ruby-mono` / `ja-ruby-jukugo` / `ja-ruby-group` | モノルビ / 熟語ルビ（≥3 字退化为グループルビ）/ グループルビ（2:1 调整字间）；注音在右、1/2 字号 | JLReq 3.3.3–3.3.7 |
+| `ja-ruby-text(body, auto-base:, kind:)` | 青空文庫式注音标记 `｜親文字《ルビ》` 的 show rule；自动按亲文字数分注音、决定 mono / jukugo / group | 青空文庫の慣行 |
+| `ja-warichu` / `ja-warichu-pair` | 割注（自动拆两行 / 显式两行）；两行小字、行间 0、括弧为注文字号的 2 倍 | JLReq 3.4.2 |
+| `ja-kenten` / `ja-bouten(body, kind:)` | 圏点：`ja-bouten` 有 7 种（ゴマ / 白ゴマ / 丸 / 白丸 / 二重丸 / 蛇の目 / ばつ）+ `mark:` 覆盖；在右、1/2 字号 | JLReq 3.3.9 / JIS X 4051 |
+| `ja-bousen(body, side:)` | 傍線：右（`underline`）/ 左（`overline`），内核绘制、可跨列断开、不撑厚行 | JLReq 3.3.9 注 |
+| `ja-kenten-ruby(base, reading, ...)` | 圏点＋ルビ并用（圏点在ルビ外侧） | jlreq-d §5.6.2 |
+| `ja-heading(level:, lines:, ...)` | 行取り見出し：占 `N × 行送 − 行间`，不改变后面行的位置；`lines: auto` 按级别取 `(3, 2, 2)` | JLReq 4.1.6 / 2.5.2 / 4.1.3 |
+| `ja-bochu(body, align:, base:)` | 行間注：小字排在正文列右侧的行间，不撑厚行 | JLReq 4.2.1 注 / 2.5.2 |
+| `ja-super` / `ja-sub` | 添字：上付き在亲文字**右**、下付き在**左**，字号 0.7，不撑厚行 | JLReq 3.7.1 / 2.5.1 |
+| `ja-upright` / `ja-image` / `ja-figure` | 页面正立内容 / 正立图片 / 図版（图题在图下或右，占位取行送整数倍） | JLReq 4.3.3 |
+| `ja-tcy-latin(body, fit:)` | 西文略语（`PC` / `AI`）的縦中横 | JLReq 3.2.5 |
+
+样张：`examples/ja.typ`（12 页）；排印断言：`tests/ja.typ`。
 
 ## 港台繁体 `presets/tw.typ`（CLReq / 教育部标点手册）
 
@@ -57,25 +70,43 @@
 
 ## 古籍 `presets/guji.typ`（线装书版式）
 
-| 函数 | 说明 |
+完整说明（每个函数的签名 / 参数 / 默认值 / 依据、几何模型、出处、局限）见
+[`docs/preset-guji.md`](preset-guji.md)。这里是分组速查：
+
+| 组 | 函数 |
 |---|---|
-| `guji-book(...)` | 竖排大字正文 + 版框（四周双边）+ 界行（乌丝栏 / 朱丝栏）+ 版心（象鼻、鱼尾、书名、卷次、页码）；`punctuation: "none" | "modern" | "judou"` |
-| `guji-jiazhu(right, ..rest)` | 夹注（行内双行小注，带小括号） |
-| `guji-judou(body, color:, size:, drop:)` | 句读：句号小圈、读号小点，落在上一字右下，不占整格 |
-| `guji-meipi(body, size:, color:, frame-top:)` | 眉批：天头小字，与所在列对齐 |
-| `guji-seal(content, kind:, size:, cols:, color:)` / `guji-seal-at(...)` | 朱文 / 白文方印；后者可钤在页面任意位置 |
-| `guji-geometry(...)` / `guji-page-bg(...)` / `guji-banxin(...)` / `guji-yuwei(...)` | 几何与部件 |
+| 模板与几何 | `guji-book(...)`、`guji-geometry(...)`、`guji-frame-now(...)`、`guji-page-bg(...)`、`guji-banxin(...)`、`guji-yuwei(...)`、`guji-vtext(...)` |
+| 版框 / 版心各型 | `guji-book(frame: "double" | "single" | "left-right" | none, banxin: true | false | "baikou" | "xiheikou" | "daheikou", jiehang: auto | "wu" | "zhu" | none, yuwei: "double" | "single" | none, xiangbi:, shuer:)` |
+| 行内构件 | `guji-cell`、`guji-jiazhu(right, ..rest)`、`guji-jiazhu-xu(...)`（跨列续注）、`guji-judou`、`guji-quandian`、`guji-meipi`、`guji-pangpi`、`guji-xian`、`guji-image` |
+| 校勘 | `guji-jiaochou-tuowen` / `-yanwen` / `-daowen` / `-wuzi` / `-charu`、`guji-jiaochou(where: "lanwai" | "juanmo" | "jiazhu")`、`guji-que` |
+| 抬頭 / 訓点 | `guji-taitou(kind: "line" | "space" | "shift" | "single" | "double" | "triple")`、`guji-kaeri`、`guji-okuri`、`guji-kunten` |
+| 书耳 / 牌记 / 题签 / 印章 | `guji-shuer`、`guji-shuer-face`、`guji-shuer-at`、`guji-paiji`、`guji-tiqian`、`guji-seal`、`guji-seal-at`、`guji-seal-presets`、`guji-seal-inks` |
+| 工具与常量 | `guji-hansu`、`guji-abs`、`guji-split-n`、`guji-resolve-zhu`、`guji-ink`、`guji-fonts` / `-kai` / `-song` / `-fangsong`、`guji-punct-shifts` / `guji-punct-shift` |
 
 几何模型：正文区宽 = `列数 × 行送 − 行间`，高 = `每列字数 × 字号`；界行按行送从版心右缘向左推，
 与内核实际排出的列位逐列对齐。**页边距要传 `auto`**（或与 `guji-geometry` 算出的值一致），
 否则版框与正文会错位。
 
-样张：`examples/guji.typ`；真实古籍影像的试排见 `docs/guji-samples.md`。
+样张：`examples/guji.typ`（6 页）；《論語集註》第 11 页左半叶的试排在
+`examples/guji-samples/lunyu-p11-full.typ`；真实古籍影像的试排见 `docs/guji-samples.md`。
+
+## 竖排行内盒的两条规则（踩过坑）
+
+1. 行内盒的 `baseline` **只影响行厚（A / D），不影响位置**——竖排下盒子一律居中在列轴上。
+2. **不要**用 `box(baseline: 50%, …)` 包 auto 高度的内容：盒高会变成内容厚度，行被撑厚，
+   其后所有列相对界行错位。要么 `baseline: horizon`（`core` 的 `inline-note` / `emphasis-mark`
+   都是这样），要么固定 `height: 1em` + `baseline: 50%` + `place`（厚内容用 `place` 定位）。
 
 ## 已知局限
 
 - `side-note` 不做「注音压到邻字上」的判断，也不支持熟語ルビ在亲文字之间断行。
-- `inline-note`（割注 / 夹注）是不可断的行内盒：一列排不下时整体移到下一列。
+- `inline-note`（割注 / 夹注）默认是不可断的行内盒；`breakable: true` 时按 JLReq 3.4.3
+  跨列 / 跨页断行（先量长度，再按「放得下 / 要换行 / 要换页」选不同的盒子组合），
+  需要 `note-par` 探针（`book` 默认装上）。同一段里可断夹注建议不超过 3 个。
 - 三个预设的字体链都只是候选，缺字时由 typst 按覆盖率回退；台湾式「点号居中」需要字体本身
   提供相应字形，否则用 `punct-shift` 校正。
-- 竖排下不画下划线与删除线（内核限制）。
+- 竖排下 `underline` / `overline` / `strike` 已可用（内核支持）：`underline` 在列的**右**侧、
+  `overline` 在列的**左**侧、`strike` 穿过列轴，可跨列断开；`evade`（避开字形墨迹）在竖排下不生效。
+  专名号 / 私名号 / 甲式书名号因此可以直接用 `overline`（`side-line`）实现。
+  `side-line` 的 `offset` 是「离 em 盒边缘的距离」（underline 相对列右缘、overline 相对列左缘），
+  strike 的 `offset` 相对列轴、朝页面左。

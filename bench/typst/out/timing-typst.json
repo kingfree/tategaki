@@ -1,37 +1,37 @@
 [
   {
     "job": "neko / vertical",
-    "median_s": 0.214,
-    "min_s": 0.189,
-    "max_s": 0.217,
-    "peak_mb": 32.5,
-    "pdf_kb": 110.9,
+    "median_s": 0.152,
+    "min_s": 0.147,
+    "max_s": 0.155,
+    "peak_mb": 32.2,
+    "pdf_kb": 110.5,
     "runs": 5
   },
   {
     "job": "neko / horizontal",
-    "median_s": 0.218,
-    "min_s": 0.205,
-    "max_s": 0.307,
-    "peak_mb": 33.0,
+    "median_s": 0.153,
+    "min_s": 0.152,
+    "max_s": 0.165,
+    "peak_mb": 32.5,
     "pdf_kb": 117.3,
     "runs": 5
   },
   {
     "job": "neko-long / vertical",
-    "median_s": 0.673,
-    "min_s": 0.659,
-    "max_s": 0.691,
-    "peak_mb": 99.2,
-    "pdf_kb": 1660.1,
+    "median_s": 0.464,
+    "min_s": 0.453,
+    "max_s": 0.466,
+    "peak_mb": 99.6,
+    "pdf_kb": 1644.4,
     "runs": 5
   },
   {
     "job": "neko-long / horizontal",
-    "median_s": 1.475,
-    "min_s": 1.43,
-    "max_s": 1.491,
-    "peak_mb": 66.3,
+    "median_s": 0.958,
+    "min_s": 0.943,
+    "max_s": 0.966,
+    "peak_mb": 66.2,
     "pdf_kb": 1703.8,
     "runs": 5
   }
