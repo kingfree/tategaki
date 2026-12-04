@@ -45,9 +45,10 @@
 
 ## 试排
 
-- 源文件：`examples/out/guji/samples/lunyu-p11.typ`
-- 渲染：`examples/out/guji/samples/lunyu-p11-1.png`
-- 并排对照：`examples/out/guji/samples/lunyu-p11-compare.png`（左样张、右渲染）
+- 源文件：`examples/guji-samples/lunyu-p11-full.typ`（整页试排）
+- 渲染：`examples/out/guji-samples/lunyu-p11-full-1.png`
+- 并排对照图（左样张、右渲染）已经删除：样张图片在 `bench/guji-samples/`（不进 git），
+  需要时重新拼一张即可。
 
 参数：
 
@@ -83,6 +84,6 @@
 
 ## 需要 preset / core / 内核支持的地方
 
-- 夹注目前是**不可断**的行内盒：一列排不下时整体移到下一列，没有「跨列流动」。
+- 夹注跨列续排：用 `guji-jiazhu-xu`（按段切、段间强制换列，见 `docs/preset-guji.md`）。
 - 没有「列首小字」（章数、夹注续文）这类版式原语，只能手工用 `guji-jiazhu` 拼。
-- 刻本字体的竖排标点位置没有校正表（`punct-shift` 可用，但需要实测数据）。
+- 刻本字体的竖排标点位置没有校正表；`guji-punct-shift` 可用了（会牺牲内核的标点挤压）。

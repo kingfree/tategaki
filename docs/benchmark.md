@@ -159,7 +159,7 @@ typst 的计时含字体加载与 PDF 写出；LaTeX 的计时是命令行 `/usr
 ```bash
 # typst 侧（Windows）
 typst compile bench-neko-nowidow.typ bench-neko-nowidow.pdf --root <vertical-typesetting> --font-path <vertical-typesetting>/fonts
-pwsh -File timing-typst.ps1 -Runs 5
+bash timing-typst.sh 5
 
 # LaTeX 侧（WSL，见 latex-baseline/SPEC.md）
 bash tools/build.sh && bash tools/collect.sh a-jlreq-lualatex d-ltjtarticle-lualatex

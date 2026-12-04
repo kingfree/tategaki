@@ -46,7 +46,16 @@
 //
 // 导入 `upright`（页面上正立，书影 / 返り点用）、`side-line`（行间线，侧线用）、
 // `inline-note` / `note-par`（可断夹注）。
-#import "../core.typ": papers, split-2, upright, side-line, inline-note, note-par
+#import "../core.typ": (
+  papers,
+  split-2,
+  upright,
+  side-line,
+  inline-note,
+  note-par,
+  kinsoku-no-start,
+  kinsoku-no-end,
+)
 
 // ───────────────────────── 颜色 ─────────────────────────
 
@@ -86,14 +95,21 @@
 /// 版面几何（`guji-book` 写入 `guji-geometry` 的结果 + 页边距 + 版心位置）。
 #let guji-geom = state("guji-geom", none)
 
-/// 待钤印章列表（`guji-seal-at` 写入，页面前景读取）。
-#let guji-seals = state("guji-seals", ())
-
-/// 页面装饰列表（`guji-shuer` / `guji-tiqian` 写入，页面背景读取）。
+/// 待钤印章 / 页面装饰（书耳、题签）的登记标签。
 ///
-/// 每项是 `(page:, kind:, x:, y:, body:)`：`kind` 决定画法（`"shuer"` / `"tiqian"`），
-/// `x` / `y` 是页面坐标（左上角为原点）。
-#let guji-furniture = state("guji-furniture", ())
+/// `guji-seal-at` / `guji-shuer` / `guji-tiqian` 把要画的东西写成**带标签的 `metadata`**，
+/// `guji-book` 的页面前景用 `query(<guji-seal>)` / `query(<guji-furniture>)` 取回来画。
+///
+/// **为什么不用 `state`**：`state` 只能读到「文档顺序上更早」的更新，而页面前景在排版里
+/// 的位置由分页决定（正文被 `layout` 探针 / 分页切开时，登记点会落在前景之后）——实测
+/// 正文作用域里**中途、卷末**登记的印前景一律读不到，只有登记在作用域开头（或前一个
+/// 作用域里）才出印。`query` 是全文档 introspection，与顺序无关，所以改成 metadata + query。
+///
+/// 登记项的形状：
+///
+/// - `<guji-seal>`：`(page:, x:, y:, dx:, dy:, content:, kind:, size:, cols:, rows:, preset:, color:, text-color:)`
+/// - `<guji-furniture>`：`(page:, kind: "shuer" | "tiqian", …)`，书耳带 `side / size / stroke / pad / fill / body`，
+///   题签带 `x / y / body`
 
 /// 读 `guji-book` 写入的几何。**只能在 `context` 里调用**；不在 `guji-book` 里会 panic。
 #let guji-geom-now() = {
@@ -408,6 +424,57 @@
 /// 给了带格式的 content（`[甲#emph[乙]丙]`）时返回 `none`，调用方按「整段」处理。
 #let guji-as-str(c) = {
   if type(c) == str { c } else if type(c) == content and c.has("text") { c.text } else { none }
+}
+
+/// 把 content 拆成「字组」数组：每组 = 一个字（或一个不可拆的行内元素）+ 跟在它后面的
+/// **零宽附件**（`box(width: 0pt, …)` 一类，句读圈、着重号…）。
+///
+/// - `text` 元素按 cluster 拆开（`[甲乙]` → `("甲",)`、`("乙",)`）；
+/// - 序列（`[甲#emph[乙]丙]`）递归展开；
+/// - 其它元素（`emph`、带样式的 `text(fill: …)[…]`…）各自算一个**不可拆**的组；
+/// - 显式写了 `width: 0pt` 的元素算**附件**，并进前一组（没有前一组时自成一组），
+///   所以句读圈不占字数、也不会被切到另一列去。
+///
+/// 夹注 / 跨列续注要按字数切块，而夹注里常带句读圈一类行内标记——只靠 `guji-as-str`
+/// （带标记就返回 `none`）会让整条注退化成不可断的整块，所以用字组来切。
+///
+/// 注意 typst 的 `content.fields()`：标记文本是 `text` 字段、序列是 `children` 字段、
+/// 带样式的 `text(…)` 是 `child` + `styles`（没有 `text`），所以最后一种整体保留。
+#let guji-atoms(c) = {
+  let flat = if type(c) == str {
+    c.clusters()
+  } else if type(c) == content {
+    if c.has("text") {
+      c.text.clusters()
+    } else if c.has("children") {
+      c.children.map(guji-atoms).flatten()
+    } else {
+      (c,)
+    }
+  } else {
+    (c,)
+  }
+  let groups = ()
+  for a in flat {
+    let att = type(a) == content and a.fields().at("width", default: auto) == 0pt
+    if att and groups.len() > 0 {
+      let g = groups.pop()
+      g.push(a)
+      groups.push(g)
+    } else {
+      groups.push((a,))
+    }
+  }
+  groups
+}
+
+/// 取字组数组的 `[a, b)` 一段拼回 content（`b` 省略 = 到末尾）。空段返回 `[]`——typst 的
+/// `array.join()` 对空数组返回 `none`，直接用会报 `type none has no method …`。
+#let guji-atoms-join(atoms, a: 0, b: none) = {
+  let n = atoms.len()
+  let end = if b == none { n } else { calc.min(b, n) }
+  let part = if a >= end { () } else { atoms.slice(a, end).flatten() }
+  if part.len() == 0 { [] } else { part.join() }
 }
 
 /// 把 `n` 个字符按禁则拆成 `cols` 列（夹注 / 牌记用）。返回字符串数组。
@@ -748,24 +815,25 @@
 /// 跨行方向从列的**右格线**往左 0.20em（还在本格内，不挤进栏间）。实测（12pt 样张，
 /// 200ppi）：圈心落在上一格底边上方 0.15em、列右格线内侧 0.20em，正是刻本句读的位置。
 ///
-/// 盒宽为 0，所以不占整格，也不影响列内的字数。
+/// 盒宽为 0，所以不占整格，也不影响列内的字数；顶层就是零宽盒，`guji-atoms` 认得它是
+/// **附件**（夹注切块时不占字数、跟着前一个字走）。
 ///
 /// - `kind`：`"circle"` 句号（小圈）／`"dot"` 读号（小点）。
 /// - `size`：圈的外径（默认 0.32em）；读号的半径是它的 0.34 倍。
 /// - `color` / `stroke`：颜色与圈线粗。`color: auto` 时读 `guji-book` 的朱色。
-#let guji-judou-mark(kind: "circle", size: 0.32em, color: auto, stroke: 0.045em) = context {
-  let c = guji-resolve-zhu(color)
-  guji-cell(
-    width: 0pt,
-    dx: -0.15em - size / 2,
-    dy: 0.20em - size / 2,
+#let guji-judou-mark(kind: "circle", size: 0.32em, color: auto, stroke: 0.045em) = guji-cell(
+  width: 0pt,
+  dx: -0.15em - size / 2,
+  dy: 0.20em - size / 2,
+  context {
+    let c = guji-resolve-zhu(color)
     if kind == "dot" {
       circle(radius: size * 0.34, fill: c)
     } else {
       circle(radius: size / 2, stroke: stroke + c)
-    },
-  )
-}
+    }
+  },
+)
 
 /// 句读：把现代标点换成传统句读号（句＝小圈，读＝小点），落在上一字右下，不占整格。
 ///
@@ -780,11 +848,25 @@
 /// - `color`：句读颜色，默认 `auto`（读 `guji-book` 的朱色，没有就是 `red`）。
 /// - `size`：标记大小。
 /// - `drop`：成对标点（引号、书名号、括号）在句读模式下丢弃（传统句读不用引号）。
+///
+/// 注意：`show` 规则只作用于**同一个块内**后续的内容，所以用**一条**正则装全部标点、
+/// 配方里按字符分派（旧实现把「丢弃成对标点」那条规则装在 `if drop { … }` 里，规则不会外泄）。
 #let guji-judou(body, color: auto, size: 0.32em, drop: true) = {
-  show regex("[。？！]"): it => guji-judou-mark(kind: "circle", size: size, color: color)
-  show regex("[，、；：]"): it => guji-judou-mark(kind: "dot", size: size, color: color)
-  if drop {
-    show regex("[「」『』《》〈〉（）【】﹁﹂﹃﹄︽︾︵︶︻︼“”‘’—…·]"): it => none
+  // 句读号必须**贴着上一个字**：typst 在「文字 ↔ 零宽盒」之间也允许断行，不粘的话
+  // 句读圈会被甩到下一列的列首（刻本里句读绝不能出现在行首）。`U+2060`（WORD JOINER）
+  // 零宽且禁止在此处断行，正好当胶水。
+  let glue = "\u{2060}"
+  show regex("[。，、；：？！「」『』《》〈〉（）【】﹁﹂﹃﹄︽︾︵︶︻︼“”‘’—…·]"): it => {
+    let c = it.text
+    if "。？！".contains(c) {
+      glue + guji-judou-mark(kind: "circle", size: size, color: color)
+    } else if "，、；：".contains(c) {
+      glue + guji-judou-mark(kind: "dot", size: size, color: color)
+    } else if drop {
+      none
+    } else {
+      it
+    }
   }
   body
 }
@@ -803,7 +885,9 @@
 /// 改用 `place` + 固定尺寸盒后实测不再位移，见 `docs/wip/guji-full.md`。）
 ///
 /// - `right`：右小列（先读）。给**字符串**（或单个 `text` 元素的 content，`[…]` 也算）
-///   时按禁则在最接近一半处拆成两小列；给其它 content 时整段放右小列。
+///   时按禁则在最接近一半处拆成两小列；给带行内标记的 content（句读圈、着重号…）时
+///   按 `guji-atoms` 的原子在最接近一半处拆开（带样式的 `text(…)` / `emph` 整体算一个原子，
+///   不会被拆开）；只有一个原子时整段放右小列。
 /// - 第二个位置参数（可选）：左小列（后读）。给了就不再自动拆。
 /// - `size`：小注字号，默认正文的一半。
 /// - `bracket`：是否加小括号。`true` 两头都加、`false` / `none` 不加（传统双行夹注
@@ -832,11 +916,18 @@
     (right, left-col)
   } else {
     let s = guji-as-str(right)
-    if s == none {
-      (right, none)
-    } else {
+    if s != none {
       let (a, b) = split-2(s)
       (a, if b == "" { none } else { b })
+    } else {
+      // 带行内标记的 content：按原子在最接近一半处拆开（禁则只对 str 生效）。
+      let at = guji-atoms(right)
+      if at.len() <= 1 {
+        (right, none)
+      } else {
+        let mid = int(calc.ceil(at.len() / 2))
+        (guji-atoms-join(at, a: 0, b: mid), guji-atoms-join(at, a: mid))
+      }
     }
   }
   let open = bracket == true or bracket == "open" or (type(bracket) == dictionary and bracket.at("open", default: false))
@@ -892,51 +983,63 @@
   }
 }
 
-/// 跨列续注：把一条长夹注**显式拆成两块**——第一块填满当前列的余白，
-/// 第二块从下一列列首起，正文接着第二块之后排。
+/// 跨列续注：把一条长夹注拆成**若干段**，每段是一个内部平衡的双行小注块（右小列 = 前一半、
+/// 左小列 = 后一半），段与段之间**强制换列**。
 ///
-/// 夹注是不可断的行内盒（一列排不下时整体推到下一列，行末留白），刻本里长注是
-/// 跨列流动的；内核没有「跨列流动」的原语，所以由这个 helper 显式拆。
+/// **为什么不让内核在行与行之间断**：两小列的读法是「右列自上而下、再左列」，所以**每一段
+/// 必须内部平衡**。如果把注拆成一行一个盒、让内核在行间断，一段里右列是第 0、2、4… 个字、
+/// 左列是第 1、3、5… 个字，读出来是乱的（实测《大学章句》样张的续注读成
+/// 「能是親樂各其而下矣如則賢利得所天平」）。所以段界由本函数定，段内交给 `guji-jiazhu`
+/// （它按 `split-2` 在最接近一半处拆两小列，带禁则）。
 ///
-/// - `body`：整条注（字符串）。
-/// - `cells`：当前列还剩几格（1 格 = 1 个正文字）。`auto` 时按 `here().position()`
-///   与 `guji-book` 的版面几何算（**必须在 `guji-book` 里用**）。
-/// - `size` / `bracket` / `fill`：同 `guji-jiazhu`。
+/// **为什么不量「本列还剩几格」**（旧实现 `cells: auto`）：那要在上一轮排版里读
+/// `here().position()`，长文档里位置会来回跳、typst 报 `document did not converge`
+/// （实测 24 页的《大学章句》样张就卡在这里）。这里**不需要 introspection**：一段放不下时
+/// 内核自己把整段挪到下一列，长文档也稳定。代价是列尾会留白（最多一段的长度）。
 ///
-/// 行为：
-/// - 余白够放整条注 → 等同 `guji-jiazhu`；
-/// - 余白放不下 → 第一块 = 前 `2 × ⌊2 × (余白 − 1)⌋` 字（右列在前），带前括；
-///   然后换列，第二块 = 余下的字（按 `split-2` 拆两小列），带后括；
-/// - 余白不足 1 格 → 先换列，整条注放在下一列列首。
-#let guji-jiazhu-xu(body, cells: auto, size: 0.5em, bracket: true, fill: black) = context {
-  let s0 = guji-as-str(body)
-  let cs = if s0 == none { () } else { s0.clusters() }
-  if cs.len() == 0 {
-    guji-jiazhu(body, size: size, fill: fill, bracket: bracket)
-  } else {
-    let rest = if cells == auto {
-      let g = guji-geom-now()
-      let p = here().position()
-      (g.margin.top + g.h - p.y) / g.size
-    } else {
-      cells
-    }
-    // 每一「行」两小列各一个字，占 0.5 格；前括占 1 格。
-    let k = int(calc.floor(2 * (rest - 1)))
-    if k * 2 >= cs.len() {
-      guji-jiazhu(body, size: size, fill: fill, bracket: bracket)
-    } else if k <= 0 {
-      linebreak()
-      guji-jiazhu(body, size: size, fill: fill, bracket: bracket)
-    } else {
-      let a1 = cs.slice(0, k).join()
-      let b1 = cs.slice(k, 2 * k).join()
-      let rest-s = cs.slice(2 * k).join()
-      guji-jiazhu(a1, b1, size: size, fill: fill, bracket: (open: true, close: false))
-      linebreak()
-      guji-jiazhu(rest-s, size: size, fill: fill, bracket: (open: false, close: true))
-    }
+/// - `body`：整条注。字符串或**带行内标记的 content**（句读圈、着重号…）都可以：按
+///   `guji-atoms` 的字组切，零宽附件（句读圈）不占字数、跟着前一个字走；带样式的
+///   `text(…)` / `emph` 之类整体算一个字组、不会被拆开。
+/// - `rows`：每段多少行（1 行 = 两小列各一个字 = 0.5 格）。默认 16 行 = 32 字 = 8 格；
+///   整条注不超过一段时等同 `guji-jiazhu`。段越小断得越细、列尾留白越少，但注会被切碎；
+///   段越大越接近「整条注挪到下一列」。
+/// - `size` / `bracket` / `fill`：同 `guji-jiazhu`。前括只在第一段、后括只在末段。
+#let guji-jiazhu-xu(body, rows: 16, size: 0.5em, bracket: true, fill: black) = {
+  let at = guji-atoms(body)
+  if at.len() == 0 {
+    return guji-jiazhu(body, size: size, fill: fill, bracket: bracket)
   }
+  let open = bracket == true or bracket == "open" or (type(bracket) == dictionary and bracket.at("open", default: false))
+  let close = bracket == true or bracket == "close" or (type(bracket) == dictionary and bracket.at("close", default: false))
+  let per = 2 * rows
+  let atom-str(g) = {
+    let a = g.first()
+    if type(a) == str { a } else { "" }
+  }
+  // 段界：下一段首字 / 本段末字落在禁则上时往前挪一个字。
+  let bounds = ()
+  let i = 0
+  while i < at.len() {
+    let end = calc.min(i + per, at.len())
+    if end < at.len() and end - 1 > i {
+      if kinsoku-no-start.contains(atom-str(at.at(end))) or kinsoku-no-end.contains(atom-str(at.at(end - 1))) {
+        end = end - 1
+      }
+    }
+    bounds.push((i, end))
+    i = end
+  }
+  let pieces = ()
+  for (n, b) in bounds.enumerate() {
+    if n > 0 { pieces.push(linebreak()) }
+    pieces.push(guji-jiazhu(
+      guji-atoms-join(at, a: b.at(0), b: b.at(1)),
+      size: size,
+      fill: fill,
+      bracket: (open: open and n == 0, close: close and n == bounds.len() - 1),
+    ))
+  }
+  pieces.join()
 }
 
 // ───────────────────────── 圈点 ─────────────────────────
@@ -1347,9 +1450,9 @@
   context {
     let sz = guji-abs(size)
     let pd = guji-abs(pad)
-    // `here()` 必须在 update 的闭包外面算：闭包不是 contextual 的。
+    // `here()` 必须在 metadata 外面算（metadata 的值不是 contextual 的）。
     let pg = here().page()
-    guji-furniture.update(s => s + ((
+    [#metadata((
       page: pg,
       kind: "shuer",
       side: side,
@@ -1358,7 +1461,7 @@
       pad: pd,
       fill: fill,
       body: body,
-    ),))
+    )) <guji-furniture>]
   },
 )
 
@@ -1411,7 +1514,9 @@
   let pad-abs = guji-abs(pad)
   let W = if width == auto { n * pitch + 2 * pad-abs } else { width } // 页面横向宽度 = 厚度
   let H = if height == auto { len + 2 * pad-abs } else { height } // 页面纵向高度 = 沿行长度
-  block(width: H, height: W, stroke: stroke + fill, inset: pad-abs, {
+  // `breakable: false`：牌记是**整块**，绝不能被分页切开——实测块级内容放不下时 typst 会
+  // 把它拆成两半，后一半落到下一页，变成一条没有内容的细框（还会多出一页空白）。
+  block(width: H, height: W, stroke: stroke + fill, inset: pad-abs, breakable: false, {
     if double {
       place(
         top + left,
@@ -1469,16 +1574,16 @@
   } else {
     let w = measure(face).width
     let x = if at == "top-right" { g.pw - inset.x - w } else { inset.x }
-    // `here()` 必须在 update 的闭包外面算：闭包不是 contextual 的。
+    // `here()` 必须在 metadata 外面算（metadata 的值不是 contextual 的）。
     let pg = here().page()
     // 包一个零尺寸盒：题签本身不产生内容，但封面页要靠它才存在。
-    box(width: 0pt, height: 0pt, baseline: 0pt, guji-furniture.update(s => s + ((
+    box(width: 0pt, height: 0pt, baseline: 0pt, [#metadata((
       page: pg,
       kind: "tiqian",
       x: x,
       y: inset.y,
       body: face,
-    ),)))
+    )) <guji-furniture>])
   }
 }
 
@@ -1500,6 +1605,73 @@
   zi: (kind: "zhuwen", size: 1.6cm, cols: 1),
   cang: (kind: "baiwen", size: 2.4cm, cols: 2),
 )
+
+/// 印面（不含 `context`）：`paper` 是白文的字色（朱文不用）。
+///
+/// 格子区在印面内**四边各留 `pad`（0.12 格）**：KaiTi 一类字体的字面墨迹会略微超出 em 框，
+/// 贴边排会被印面边裁掉——白文印上溢出的白字压白纸，等于消失（实测「文淵閣四庫全書」
+/// 2 列 × 4 行时末行被裁一半）。印面尺寸仍是 `cols × cell` × `rows × cell`（`size` = 长边）。
+#let guji-seal-face(
+  content,
+  kind: auto,
+  size: auto,
+  cols: auto,
+  rows: auto,
+  preset: none,
+  color: "zhusha",
+  paper: white,
+  inline: false,
+) = {
+  let p = if preset == none { (kind: "zhuwen", size: 2.4cm, cols: 2) } else { guji-seal-presets.at(preset) }
+  let k = if kind == auto { p.kind } else { kind }
+  let sz = if size == auto { p.size } else { size }
+  let ncol = if cols == auto { p.cols } else { cols }
+  let chars = if type(content) == str { content.clusters() } else { () }
+  let nrow = if rows == auto { int(calc.ceil(chars.len() / ncol)) } else { rows }
+  let cell = sz / calc.max(ncol, nrow)
+  let fw = ncol * cell
+  let fh = nrow * cell
+  let pad = cell * 0.12
+  // 格子区：印面内缩 pad；格子宽高按格子区重新算，保证最后一行 / 最后一列不越界。
+  let gw = fw - 2 * pad
+  let gh = fh - 2 * pad
+  let cw = gw / ncol
+  let ch = gh / nrow
+  let fs = calc.min(cw, ch) * 0.82
+  let ink = if k == "baiwen" { paper } else { guji-ink(color) }
+  let seal-color = guji-ink(color)
+  let cells = ()
+  for i in range(chars.len()) {
+    let c = chars.at(i)
+    let col = int(calc.floor(i / nrow)) // 自右向左
+    let row = calc.rem(i, nrow) // 自上而下
+    cells.push(place(
+      top + left,
+      dx: pad + gw - (col + 1) * cw,
+      dy: pad + row * ch,
+      // 印面是横排坐标系（页面坐标），字要正立：显式写 dir: ltr，
+      // 免得页面前景继承到正文的 dir: ttb。
+      box(width: cw, height: ch, align(center + horizon, text(dir: ltr, size: fs, fill: ink, c))),
+    ))
+  }
+  // 空数组 `.join()` 会得到 `none`（typst 的坑），这里显式退回空内容。
+  let marks = if cells.len() == 0 { [] } else { cells.join() }
+  let face = box(
+    width: fw,
+    height: fh,
+    if k == "baiwen" {
+      rect(width: fw, height: fh, fill: seal-color, stroke: none, marks)
+    } else {
+      rect(width: fw, height: fh, fill: none, stroke: calc.min(fw, fh) * 0.045 + seal-color, marks)
+    },
+  )
+  if inline {
+    // 行内盒在竖排里会被页面层顺时针转 90°，这里逆时针转回来，印面才是正的。
+    box(upright(face))
+  } else {
+    face
+  }
+}
 
 /// 方印 / 长方印：朱文（红框红字）或白文（红底白字）。
 ///
@@ -1528,57 +1700,27 @@
   text-color: auto,
   inline: false,
 ) = context {
-  let p = if preset == none { (kind: "zhuwen", size: 2.4cm, cols: 2) } else { guji-seal-presets.at(preset) }
-  let k = if kind == auto { p.kind } else { kind }
-  let sz = if size == auto { p.size } else { size }
-  let ncol = if cols == auto { p.cols } else { cols }
-  let chars = if type(content) == str { content.clusters() } else { () }
-  let nrow = if rows == auto { int(calc.ceil(chars.len() / ncol)) } else { rows }
-  let cell = sz / calc.max(ncol, nrow)
-  let fw = ncol * cell
-  let fh = nrow * cell
-  let fs = cell * 0.82
-  let pad = cell * 0.12
-  let inner-w = fw - 2 * pad
-  let inner-h = fh - 2 * pad
   let tc = if text-color == auto { guji-paper.get() } else { text-color }
-  let ink = if k == "baiwen" { tc } else { guji-ink(color) }
-  let seal-color = guji-ink(color)
-  let cells = ()
-  for i in range(chars.len()) {
-    let c = chars.at(i)
-    let col = int(calc.floor(i / nrow)) // 自右向左
-    let row = calc.rem(i, nrow) // 自上而下
-    cells.push(place(
-      top + left,
-      dx: pad + inner-w - (col + 1) * cell,
-      dy: pad + row * cell,
-      // 印面是横排坐标系（页面坐标），字要正立：显式写 dir: ltr，
-      // 免得页面前景继承到正文的 dir: ttb。
-      box(width: cell, height: cell, align(center + horizon, text(dir: ltr, size: fs, fill: ink, c))),
-    ))
-  }
-  let face = box(
-    width: fw,
-    height: fh,
-    if k == "baiwen" {
-      rect(width: fw, height: fh, fill: seal-color, stroke: none, cells.join())
-    } else {
-      rect(width: fw, height: fh, fill: none, stroke: calc.min(fw, fh) * 0.045 + seal-color, cells.join())
-    },
+  guji-seal-face(
+    content,
+    kind: kind,
+    size: size,
+    cols: cols,
+    rows: rows,
+    preset: preset,
+    color: color,
+    paper: tc,
+    inline: inline,
   )
-  if inline {
-    // 行内盒在竖排里会被页面层顺时针转 90°，这里逆时针转回来，印面才是正的。
-    box(upright(face))
-  } else {
-    face
-  }
 }
 
 /// 在页面任意位置钤印（绝对定位，不占正文位置）。
 ///
 /// - `content` / `kind` / `size` / `cols` / `rows` / `preset` / `color` / `text-color`：同 `guji-seal`。
-/// - `page`：钤在哪一页；`auto` 时取调用处所在页。
+/// - `page`：钤在哪一页；`auto` 时取调用处所在页；`"last"` 时钤在**全书最后一页**
+///   （在页面前景里用 `counter(page).final()` 解析，所以写在哪都行、不用写死页码）。
+///   **可以写「还没排到的页」**（例如卷末那方印登记在卷首），登记用 `metadata` + `query`，
+///   与文档顺序无关。
 /// - `x` / `y`：印面左上角相对**版框内缘左上角**的偏移（`x` 向页面右、`y` 向页面下）。
 /// - `dx` / `dy`：额外偏移，沿用转置坐标系的习惯：`dx` 向页面**下**、`dy` 向页面**左**。
 ///
@@ -1599,23 +1741,21 @@
   dy: 0pt,
 ) = box(width: 0pt, height: 0pt, baseline: 0pt, context {
   let pg = if page == auto { here().page() } else { page }
-  guji-seals.update(s => s + ((
+  [#metadata((
     page: pg,
     x: x,
     y: y,
     dx: dx,
     dy: dy,
-    seal: guji-seal(
-      content,
-      kind: kind,
-      size: size,
-      cols: cols,
-      rows: rows,
-      preset: preset,
-      color: color,
-      text-color: text-color,
-    ),
-  ),))
+    content: content,
+    kind: kind,
+    size: size,
+    cols: cols,
+    rows: rows,
+    preset: preset,
+    color: color,
+    text-color: text-color,
+  )) <guji-seal>]
 })
 
 // ───────────────────────── 侧线 / 书影 / 阙文 ─────────────────────────
@@ -1883,10 +2023,16 @@
     ),
     foreground: context {
       // 钤印、书耳、题签画在正文之上（印泥压字；书耳、题签在版框之外）。前景是横排坐标系。
-      // （背景在正文之前排版，读不到正文里登记的状态，所以这些都放前景。）
+      // （背景在正文之前排版，读不到正文里登记的东西，所以这些都放前景。）
+      //
+      // 登记项用 `query` 取（`metadata` + 标签）：与文档顺序无关，正文里任意位置登记都出印。
       let pg = here().page()
-      let mine = guji-seals.get().filter(s => s.page == pg)
-      let furn = guji-furniture.get().filter(it => it.page == pg)
+      let seals = query(<guji-seal>).map(e => e.value)
+      // `page: "last"` 在**前景里**解析：登记处解析不到 `counter(page).final()`。
+      // 注意 `final()` 返回的是**数组**（页码计数器的各层），要取第一层。
+      let last = if seals.filter(s => s.page == "last").len() > 0 { counter(page).final().first() } else { none }
+      let mine = seals.filter(s => (if s.page == "last" { last } else { s.page }) == pg)
+      let furn = query(<guji-furniture>).map(e => e.value).filter(it => it.page == pg)
       if mine.len() > 0 or furn.len() > 0 or shuer != none {
         let f = guji-frame-now(g, margin: m, banxin: has-bx, banxin-side: banxin-side)
         block(width: 100%, height: 100%, {
@@ -1912,7 +2058,21 @@
             }
           }
           for s in mine {
-            place(top + left, dx: f.fx0 + s.x - s.dy, dy: f.fy0 + s.y + s.dx, s.seal)
+            place(
+              top + left,
+              dx: f.fx0 + s.x - s.dy,
+              dy: f.fy0 + s.y + s.dx,
+              guji-seal-face(
+                s.content,
+                kind: s.kind,
+                size: s.size,
+                cols: s.cols,
+                rows: s.rows,
+                preset: s.preset,
+                color: s.color,
+                paper: if s.text-color == auto { guji-paper.get() } else { s.text-color },
+              ),
+            )
           }
         })
       }
@@ -1940,15 +2100,19 @@
   // 不装就退化成不可断（与 `core.typ` 的 `book` 一致）。
   show par: if line-probe { note-par } else { it => it }
 
-  // 标点模式。
+  // 标点模式。`show` 规则只作用于**同一个块内**后续的内容：装在 `if` 块里（块内没有后续
+  // 内容）不会外泄——旧实现就是这样写的，三个模式全都没生效。所以 `body` 要放在各自的块里。
   if punctuation == "none" {
     show regex("[。，、；：？！「」『』《》〈〉（）【】〔〕〖〗﹁﹂﹃﹄︽︾︵︶︻︼“”‘’—…·]"): it => none
+    body
   } else if punctuation == "judou" {
     show: guji-judou.with(color: judou-color)
+    body
   } else if punct-fix {
     // 兜底：字体确实没被内核旋转时，把点号挪到右上（见 guji-punct-shifts）。
     show: guji-punct-shift.with(guji-punct-shifts)
+    body
+  } else {
+    body
   }
-
-  body
 }

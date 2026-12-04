@@ -198,7 +198,8 @@
 ///
 /// - `font`：`tw-punct-ink` 裡的鍵（`"noto"` / `"harano"` / `"jhenghei"` / `"pmingliu"`），
 ///   或直接給一張 `字符 -> (cx, cy, 墨寬, 墨高)` 的字典（頁面座標，單位 em）；
-///   舊式的 `字符 -> (dx, dy)` 位移表也照樣吃（只在 `centered` 風格下有意義）。
+///   舊式的 `字符 -> (dx, dy)` 位移表也照樣吃（只在 `centered` 風格下有意義）；
+///   `none` 表示不裝這個規則（`tw-book(punct: none)` 用）。
 /// - `style`：`"centered"`（預設，臺灣式：句號／逗號／頓號／冒號／分號／問號／驚嘆號居中）
 ///   或 `"corner"`（日式／大陸式：點號貼字面右上角）。
 /// - `body`：作用域內剩餘內容。
@@ -206,22 +207,36 @@
 /// 依據：CLReq 2.1.2（港台標點多位於字面正中；大陸直排在字面右上角）、
 /// 教育部《重訂標點符號手冊》各符號的「位置：占一個字的位置，居正中」。
 ///
-/// 局限：`move` 只挪字形、不改佔位寬度。實測被包住的標點**仍然參與**內核的 CLReq 標點擠壓
-/// （行首行末約物、連續約物），所以不影響斷行與行內對齊；但兩端對齊時它不再是可以壓縮的
-/// 行內元素。
+/// 實作：`show regex` + `box(width: measure(it).width, move(…))`。
+///
+/// - `move` 是**塊級**元素（內核把 `move` / `scale` / `rotate` / `skew` 都包成 `BlockElem`），
+///   直接寫在行內會把後面的內容擠到下一列（實測 `田。」` 變成兩列）。所以必須包進盒子，
+///   盒寬顯式寫成標點的自然寬度。
+/// - 代價：被包住的標點**不再參與**內核的 CLReq 標點擠壓（行首 / 行末約物、連續約物）與禁則。
+///   要「挪字形但保留擠壓」需要內核提供行內字形位移原語，目前沒有。
+///
+/// 注意：`show` 規則只作用於**同一個塊內**後續的內容，所以用**一條**正則裝全部標點
+/// （舊版「每個標點裝一條」寫在 `for` 迴圈裡，規則不會外洩到迴圈外，等於沒裝）。
 #let tw-punct-shift(font: "noto", style: "centered", body) = {
+  if font == none {
+    return body
+  }
   let ink = if type(font) == str { tw-punct-ink.at(font) } else { font }
   let shifts = tw-punct-shifts-for(ink, style: style)
-  for (c, d) in shifts {
-    show regex(tw-regex-quote(c)): it => context {
-      if marginal-off.get() {
+  let keys = shifts.keys()
+  if keys.len() == 0 {
+    body
+  } else {
+    show regex(keys.map(tw-regex-quote).join("|")): it => context {
+      let d = shifts.at(it.text, default: none)
+      if marginal-off.get() or d == none {
         it
       } else {
-        move(dx: d.at(0) * 1em, dy: d.at(1) * 1em, it)
+        box(width: measure(it).width, move(dx: d.at(0) * 1em, dy: d.at(1) * 1em, it))
       }
     }
+    body
   }
-  body
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -718,9 +733,9 @@
     footer: foot,
   )
   set text(font: font)
-  if punct != none {
-    show: tw-punct-shift.with(font: punct, style: punct-style)
-  }
+  // `tw-punct-shift(font: none)` 直接回傳 body，所以這裡無條件安裝（`show` 規則裝在 `if` 塊裡
+  // 不會外洩，見 `tw-punct-shift` 的說明）。
+  show: tw-punct-shift.with(font: punct, style: punct-style)
   show: tcy-rule.with(
     enable: tcy,
     digits: tcy-digits,

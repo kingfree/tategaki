@@ -97,11 +97,16 @@
   // 舊式 API：直接給 (dx, dy) 位移表
   assert-eq(tw-punct-shifts-for(("。": (0.1, 0.2)), style: "centered").at("。"), (0.1, 0.2), msg: "舊式位移表")
 
-  // 1.8 `tw-punct-shift` 只挪字形、不改佔位寬度（也不改擠壓結果）
+  // 1.8 `tw-punct-shift` 只挪字形、不改佔位寬度。位移表裡只有**點號**與間隔號
+  // （引號、括號交給字體的 `vert` 字形），所以 `田。」` 仍是 2.5 格：
+  // 句號盒化後佔整格（1 格），行末的 」 照樣被內核壓半格。
   let with-shift = measured(tw-punct-shift.with(font: "noto", style: "centered"), [田。」])
-  assert-near-pt(with-shift.at(0), 2.5 * em, msg: "punct-shift 不改行末擠壓")
+  assert-near-pt(with-shift.at(0), 2.5 * em, msg: "punct-shift：點號佔位不變，」 仍被內核壓半格")
   let with-corner = measured(tw-punct-shift.with(font: "noto", style: "corner"), [田。」])
-  assert-near-pt(with-corner.at(0), 2.5 * em, msg: "corner 也不改佔位")
+  assert-near-pt(with-corner.at(0), 2.5 * em, msg: "corner：佔位同樣不變")
+  // 標點不會被擠到下一列（`move` 是塊級元素，不包盒子就會斷列）。
+  let nobreak = measured(tw-punct-shift.with(font: "noto", style: "centered"), [田。甲])
+  assert-near-pt(nobreak.at(0), 3 * em, msg: "punct-shift：標點仍在同一列")
 
   measure-log("punct", (em: em, stop: tw-punct-marks.stop, noto-centered: s-center.at("。"), noto-corner: s-corner.at("。")))
 }

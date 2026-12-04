@@ -710,7 +710,13 @@
     header: head-content,
     footer: foot-content,
   )
-  if font != none { set text(font: font) }
   show: tcy-rule.with(enable: tcy, digits: tcy-digits)
-  body
+  // `set` 规则只作用于**同一个块内**后续的内容：装在 `if` 块里（块内没有后续内容）不会外泄，
+  // 所以 `body` 要放在各自的块里。
+  if font != none {
+    set text(font: font)
+    body
+  } else {
+    body
+  }
 }

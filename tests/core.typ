@@ -88,6 +88,15 @@
   measure-log("inline-note-2", w2)
   assert-near-pt(w2.at(1), 10, msg: "inline-note 显式两行：厚")
 
+  // 括弧：`bracket-box: true` 时放进固定宽度的盒子（始终占整格）；
+  // 默认当普通文本排，行首 / 行末会被内核压成半格（合计 1 格）。
+  let wb = vmeasure(inline-note(("一二三四", "甲乙丙"), row-align: "start", bracket-box: true))
+  measure-log("inline-note-bracket-box", wb)
+  assert-near-pt(wb.at(0), 2 * 10 + 2 * 10, msg: "inline-note（bracket-box）：小列 2 格 + 括弧 2 格")
+  let wt = vmeasure(inline-note(("一二三四", "甲乙丙"), row-align: "start"))
+  measure-log("inline-note-bracket-text", wt)
+  assert-near-pt(wt.at(0), 2 * 10 + 1 * 10, msg: "inline-note（默认）：括弧被内核压成合计 1 格")
+
   // ── 着重号 `emphasis-mark` ───────────────────────────────────────────────
   let e = vmeasure(emphasis-mark("漢字"))
   measure-log("emphasis-mark", e)
@@ -95,14 +104,17 @@
   assert-near-pt(e.at(0), 20, msg: "emphasis-mark：沿行 = 2 字")
 
   // ── 标点位置校正 `punct-shift` ───────────────────────────────────────────
-  // `move` 不改变布局宽度（位移值的单位是 em 的数字，不是长度）；标点仍参与内核的
-  // 标点挤压，所以加不加 `punct-shift` 量到的宽度相同。
+  // 位移值的单位是 em 的数字（不是长度）；标点被包进显式宽度的盒子，占位仍是它的自然宽度，
+  // 行厚不变（代价：不再参与内核的标点挤压，见 `core.typ` 的说明）。
   let plain = vmeasure[あ。]
   let p = vmeasure(punct-shift(("。": (0.5, 0)), "あ。"))
   measure-log("punct-plain", plain)
   measure-log("punct-shift", p)
   assert-near-pt(p.at(0), plain.at(0), msg: "punct-shift：占位不变")
   assert-near-pt(p.at(1), plain.at(1), msg: "punct-shift：行厚不变")
+  // 标点不会被挤到下一列（`move` 是块级元素，不包盒子就会断列）。
+  let q = vmeasure(punct-shift(("。": (0.5, 0)), "あ。い"))
+  assert-near-pt(q.at(0), 30, msg: "punct-shift：标点仍在同一列（不撑断行）")
 
   // ── 竖排作用域 ───────────────────────────────────────────────────────────
   let inside = vmeasure[字]

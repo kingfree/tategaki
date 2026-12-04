@@ -19,7 +19,7 @@
 | `inline-note(body, size:, bracket:, bracket-scale:, gap:)` | 行内双行小注（割注 / 夹注） |
 | `emphasis-mark(body, mark:, size:, side:)` | 着重号 / 圏点 |
 | `marginal(content:, odd:, even:, side:, binding:, indent:, gap:, v:, size:, only:)` | 柱 / 页码等页边内容，按奇偶页对齐小口或订口 |
-| `punct-shift(shifts, body)` | 按字符把标点 `move` 到指定位置（值是 `(dx, dy)`，单位 em，转置空间） |
+| `punct-shift(shifts, body)` | 按字符把标点 `move` 到指定位置（值是 `(dx, dy)`，单位 em，转置空间）。`move` 是块级元素，行内用要包进显式宽度的 `box`，代价是被包住的标点不再参与内核的标点挤压 |
 | `kinsoku-no-start` / `kinsoku-no-end` / `split-2` / `layer` / `regex-quote` | 内部辅助 |
 
 两个容易踩的点：
@@ -64,7 +64,6 @@
 
 校正表的换算：实测「墨迹中心相对字面框中心的偏移 `cx(右+) / cy(下+)`」（单位 em），
 转置空间里的位移是 `(dx, dy) = (-cy, cx)`。实测数据与脚本在
-`examples/out/tw/_scratch/measure.md`、`measure.py`（4 款字体 × 27 个标点）。
 
 样张：`examples/tw.typ`（标点、引号、专名号、着重号、注音、2–3 位数字、英文）。
 

@@ -3,7 +3,7 @@
 把 **JLReq（日本語組版処理の要件）** 相关的默认值填进 `core.typ` 的通用引擎。
 规范来源：
 
-- W3C JLReq <https://www.w3.org/TR/jlreq/>（本地副本与检索用文本：`examples/out/ja/_scratch/jlreq.txt`）
+- W3C JLReq <https://www.w3.org/TR/jlreq/>（原本地副本已删；需要检索时直接打开上面的 URL）
 - JIS X 4051（只在 JLReq 的引述范围内引用；圏点用文字表另据维基「圏点」条所载 JIS X 4051 表）
 - jlreq-d（[5 ルビと圏点の配置処理](https://lists.w3.org/Archives/Public/public-i18n-archive/2025OctDec/0046.html)，W3C public-i18n-archive 2025-10）——JLReq 本身没有规定「圏点とルビの併用」
 - jlreq（LaTeX）パッケージの既定値 —— JLReq 没有给出按级别的行取り数

@@ -55,7 +55,7 @@ presets/guji.typ   古籍：guji-book（版框 / 版心 / 界行各型）、guji
 docs/              内核设计、语言支持、预设说明（presets.md + preset-{ja,tw,guji}.md）、
                    对标报告、古籍样张试排、排印测试说明
 tests/             排印测试（断言失败 = 编译失败）：core / kernel / ja / tw / guji / note-break
-tools/             run-tests.ps1（跑全部测试与样张、出拼图与报告）、contact-sheet.py
+tools/             run-tests.sh（跑全部测试与样张、出拼图与报告，bash）、sheet.typ（拼图模板）
 bench/             与 LaTeX 日文竖排引擎的对标：语料、字体、typst 与 LaTeX 源码、脚本、图
 ```
 
@@ -65,9 +65,9 @@ API 与默认值见 [`docs/presets.md`](docs/presets.md)，各预设的完整说
 
 ## 排印测试
 
-```powershell
-pwsh -NoProfile -File tools/run-tests.ps1          # 全部 tests + examples
-pwsh -NoProfile -File tools/run-tests.ps1 -Sheet   # 顺带出样张拼图
+```bash
+tools/run-tests.sh            # 全部 tests + examples
+tools/run-tests.sh --sheet    # 顺带出样张拼图（用 typst 拼，不需要 python）
 ```
 
 说明见 [`tests/README.md`](tests/README.md) 与 [`docs/typesetting-tests.md`](docs/typesetting-tests.md)。

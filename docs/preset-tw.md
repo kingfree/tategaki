@@ -11,7 +11,7 @@
   <https://language.moe.gov.tw/001/Upload/files/SITE_CONTENT/M0001/deploy/html_ch/index.html>
   （「國字注音比例參考圖」30:30 / 30:15 / 9:9、「調號說明表」）。
 
-樣張：`examples/tw.typ`（9 頁，輸出在 `examples/out/tw/tw-{p}.png`）。
+樣張：`examples/tw.typ`（9 頁，輸出在 `examples/out/tw-{p}.png`）。
 測試：`tests/tw.typ`（編譯成功即通過；量測值可用 `typst query tests/tw.typ "<tategaki-measure>"` 讀出）。
 
 坐標系提醒（豎排）：`measure` 的 `width` = 沿行方向（頁面上向下），`height` = 行厚（頁面上自右向左）；
@@ -92,8 +92,8 @@ show rule：把**點號**與間隔號 `move` 到目標位置。引號、括號�
 ### `tw-punct-ink` / `tw-punct-shifts` / `tw-punct-shifts-for(ink, style:)` / `tw-punct-target(style, w, h)`
 
 - `tw-punct-ink`：實測的墨跡位置表 `字體鍵 -> (字符 -> (cx, cy, 墨寬, 墨高))`，`cx` 向頁面右、`cy` 向頁面下，
-  相對 1em 字面框中心。量測腳本：`examples/out/tw/_measure-shift.typ` + `_measure-shift.py`
-  （40pt、200ppi、每個字符一頁）；較完整的 5 字體 × 33 字符表在 `_measure-punct.md`。
+  相對 1em 字面框中心。量測腳本（40pt、200ppi、每個字符一頁）與 5 字體 × 33 字符的完整表已經刪除，
+  留下的就是下面這張校正表；換字體或換內核構建需要重新量（渲染一組樣張對比即可）。
 - `tw-punct-shifts-for`：把實測墨跡與目標位置換算成 `core.typ` 的 `punct-shift` 用的 `(dx, dy)`
   （轉置空間：`dx` 沿行向下、`dy` 向頁面左），公式 `(dx, dy) = (ty − cy, cx − tx)`。
 - `tw-punct-shifts`：各字體在 `centered` 風格下的位移表（由上面的函數算出）。
@@ -105,9 +105,9 @@ show rule：把**點號**與間隔號 `move` 到目標位置。引號、括號�
 | `noto` | Noto Serif CJK TC | 八個點號本來就居中（\|cx\|, \|cy\| ≤ 0.1em） |
 | `harano` | Harano Aji Mincho（日文） | 。，、．在右上角；；：？！居中 |
 | `jhenghei` | Microsoft JhengHei UI | 。、．居中；，在右上角；；：？！在右半、垂直居中 |
-| `pmingliu` | PMingLiU / MingLiU | 舊實測（`examples/out/tw/_scratch/measure.md`）；**本機只裝了 ExtB 字面，量不到，數據可能過時** |
+| `pmingliu` | PMingLiU / MingLiU | 舊實測；**本機只裝了 ExtB 字面，量不到，數據可能過時** |
 
-**校正表與內核構建綁定**：換字體或換內核構建後要重跑 `_measure-shift.*`。
+**校正表與內核構建綁定**：換字體或換內核構建後需要重新量（渲染一組樣張對比）。
 
 ---
 
@@ -240,7 +240,7 @@ show rule：漢字與西文 / 數字之間插入 `h(amount, weak: true)`（weak 
 
 ## 已知局限
 
-1. **校正表與字體 / 內核綁定**：`tw-punct-ink` 是實測值，換字體或換內核構建要重跑 `_measure-shift.*`。
+1. **校正表與字體 / 內核綁定**：`tw-punct-ink` 是實測值，換字體或換內核構建要重新量。
    本機沒有真正的 PMingLiU（只有 ExtB 字面），`pmingliu` 的數據來自舊實測、可能過時。
 2. **`tw-punct-shift` 只挪字形**：`move` 不改佔位寬度（實測被包住的標點仍參與內核的行首行末 / 連續約物擠壓），
    但兩端對齊時它不再是可以壓縮的行內元素。

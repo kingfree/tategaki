@@ -807,11 +807,21 @@
     } else {
       (left: 0pt, right: indent + gap)
     }
-    align(x + v, pad({
-      if size != none { set text(size: size) }
-      marginal-off.update(true)
-      c
-    }, left: pad-dict.left, right: pad-dict.right))
+    // `set` 规则只作用于**同一个块内**后续的内容：装在 `if` 块里（块内没有后续内容）不会外泄，
+    // 所以 `size` 要分两支写，`c` 放在各自的块里。
+    let inner = if size == none {
+      {
+        marginal-off.update(true)
+        c
+      }
+    } else {
+      {
+        set text(size: size)
+        marginal-off.update(true)
+        c
+      }
+    }
+    align(x + v, pad(inner, left: pad-dict.left, right: pad-dict.right))
   }
 }
 
@@ -832,12 +842,30 @@
 ///   `dy` 向页面左。
 /// - `body`：作用域内剩余内容。
 ///
-/// `move` 不改变布局宽度：被包住的标点占位仍是它的自然宽度，而且实测**仍会参与内核的
-/// CLReq 标点挤压**（「あ。」「あ。。」「「あ」」在加不加 `punct-shift` 时量到的宽度完全相同），
-/// 所以它只是把字形挪到别处，不影响断行与行内对齐。
+/// 实现：`show regex` + `box(width: measure(it).width, move(…))`。
+///
+/// - `move` 是**块级**元素（内核把 `move` / `scale` / `rotate` / `skew` 都包成 `BlockElem`），
+///   直接写在行内会把后面的内容挤到下一列（实测 `あ。` 变成两列）。所以必须包进盒子，
+///   盒宽显式写成标点的自然宽度。
+/// - 代价：被包住的标点**不再参与内核的 CLReq 标点挤压**（行首 / 行末约物、连续约物）
+///   与禁则——盒子在行内是「可断」的。要「挪字形但保留挤压」需要内核提供行内字形位移原语，
+///   目前没有。
+///
+/// 注意：`show` 规则只作用于**同一个块内**后续的内容，所以这里用**一条**正则装全部标点
+/// （旧实现「每个标点装一条」写在 `for` 循环里，规则不会外泄到循环外，等于没装）。
 #let punct-shift(shifts, body) = {
-  for (c, d) in shifts {
-    show regex(regex-quote(c)): it => move(dx: d.at(0) * 1em, dy: d.at(1) * 1em, it)
+  let keys = shifts.keys()
+  if keys.len() == 0 {
+    body
+  } else {
+    show regex(keys.map(regex-quote).join("|")): it => context {
+      let d = shifts.at(it.text, default: none)
+      if d == none {
+        it
+      } else {
+        box(width: measure(it).width, move(dx: d.at(0) * 1em, dy: d.at(1) * 1em, it))
+      }
+    }
+    body
   }
-  body
 }

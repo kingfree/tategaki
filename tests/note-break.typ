@@ -1,7 +1,7 @@
 // 可断夹注 / 割注（JLReq 3.4.3）的回归测试。
 //
 // 断言方式：编译必须成功；断行位置看 `examples/out/note-break-{p}.png`
-// （`tools/run-tests.ps1` 会把 `tests/*.typ` 编译成 `tests/out/<name>.pdf`）。
+// （`tools/run-tests.sh` 会把 `tests/*.typ` 编译成 `tests/out/<name>.pdf`）。
 #import "../core.typ": *
 #import "common.typ": *
 

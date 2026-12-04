@@ -308,12 +308,11 @@
   let e = em()
   // 不可断的 core `inline-note`（`row-align: "start"`，两小列齐头）：厚 1em。
   // `bracket-box: true` 时括弧放进固定宽度的盒子（始终占整格），
-  // 沿行长度 = 小列 2 格 + 括弧 2 格，与 `guji-jiazhu` 的不可断版本一致；
-  // 不给 `bracket-box` 时括弧当普通文本，行首 / 行末会被内核压成半格。
+  // 沿行长度 = 小列 2 格 + 括弧 2 格，与 `guji-jiazhu` 的不可断版本一致。
+  // （默认括弧「当普通文本、被内核压成合计 1 格」的断言在 `tests/core.typ` 里：
+  //   这个文件整篇都在 `guji-book(punctuation: "none")` 里，括弧会被句读规则剥掉。）
   let jb = vmeasure(inline-note(("一二三四", "甲乙丙"), row-align: "start", bracket-box: true))
   assert-near-pt(jb.at(1), e, msg: "core inline-note 盒厚 = 1em")
   assert-near-pt(jb.at(0), 2 * e + 2 * e, msg: "core inline-note（bracket-box）沿行 = 小列 2 格 + 括弧 2 格")
-  let jc = vmeasure(inline-note(("一二三四", "甲乙丙"), row-align: "start"))
-  assert-near-pt(jc.at(0), 2 * e + 1 * e, msg: "core inline-note（默认）括弧被内核压成合计 1 格")
   measure-log("inline-note-start", jb)
 }

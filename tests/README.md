@@ -1,13 +1,13 @@
 # tests/ — 排印测试约定
 
 tategaki 的排印测试是**能编译的 typst 文档**：断言写在 `context { … }` 里，断言失败就 `panic`，
-编译就失败。没有独立的测试运行器 —— `tools/run-tests.ps1` 就是运行器
-（编译 → 读量测 → 出 pass/fail 表 → 写 `measure.json` / `last-run.json`）。
+编译就失败。没有独立的测试运行器 —— `tools/run-tests.sh` 就是运行器
+（编译 → 读量测 → 出 pass/fail 表 → 写 `measure.json` / `last-run.json`，shell + typst，不用 python）。
 
-```powershell
-pwsh -NoProfile -File tools/run-tests.ps1                    # 全量
-pwsh -NoProfile -File tools/run-tests.ps1 -Only '_smoke*'    # 跑草稿
-pwsh -NoProfile -File tools/run-tests.ps1 -Sheet             # 顺带出样张拼图
+```bash
+tools/run-tests.sh                  # 全量
+tools/run-tests.sh --only '_smoke*'  # 跑草稿
+tools/run-tests.sh --sheet          # 顺带出样张拼图
 ```
 
 ## 目录里有什么
@@ -102,7 +102,7 @@ tests/ja.typ:12:2: error: panicked with: tategaki test failed: 縦中横沿行�
 正文。
 ```
 
-3. `pwsh -NoProfile -File tools/run-tests.ps1 -Only <name>` 单跑。
+3. `tools/run-tests.sh --only <name>` 单跑。
 4. 在 `docs/typesetting-tests.md` 的「测试文件 → 断言了什么」表里补一行。
 
 ## 怎么读 `out/measure.json`
