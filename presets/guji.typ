@@ -95,6 +95,15 @@
 /// 版面几何（`guji-book` 写入 `guji-geometry` 的结果 + 页边距 + 版心位置）。
 #let guji-geom = state("guji-geom", none)
 
+/// 标点模式（`guji-book(punctuation:)` 写入）。
+///
+/// `guji-jiazhu` 在 `context` 里排夹注，`guji-book` 装的 `show regex` 规则挂不到那里的 text，
+/// 所以夹注里的现代标点要由 `guji-jiazhu` 自己再转一次。
+#let guji-punct-mode = state("guji-punct-mode", "none")
+
+/// 夹注句读的样式（`guji-book` 写入：颜色 / 大小）。
+#let guji-punct-judou = state("guji-punct-judou", (color: auto, size: 0.32em))
+
 /// 待钤印章 / 页面装饰（书耳、题签）的登记标签。
 ///
 /// `guji-seal-at` / `guji-shuer` / `guji-tiqian` 把要画的东西写成**带标签的 `metadata`**，
@@ -960,6 +969,13 @@
   } else {
     context {
       let bs = 2 * size // 括弧字号 = 注文字号 × 2
+      // 夹注在 `context` 里排，`guji-book(punctuation: "judou")` 装的 `show regex` 规则挂不到
+      // 这里的 text（show 规则只作用于同一个块内后续的内容），所以夹注里的现代标点自己转一次。
+      // 已经是句读圈（`guji-judou-mark`）的 content 不受影响：正则只匹配标点字符。
+      let jd = guji-punct-judou.get()
+      let fix(c) = if guji-punct-mode.get() == "judou" { guji-judou(c, color: jd.color, size: jd.size) } else { c }
+      let c1 = fix(c1)
+      let c2 = if c2 == none { none } else { fix(c2) }
       let col = c => {
         let t = text(size: size, fill: fill, c)
         box(width: measure(t).width, height: size, t)
@@ -1989,6 +2005,9 @@
   guji-paper.update(if paper-color == none { white } else { paper-color })
   // 朱色（批注 / 圈点 / 句读 / 校勘 / 侧线的默认色）。
   guji-zhu.update(zhu)
+  // 标点模式与夹注句读样式（`guji-jiazhu` 要读：夹注在 context 里排，外层 show 规则够不到）。
+  guji-punct-mode.update(punctuation)
+  guji-punct-judou.update((color: judou-color, size: 0.32em))
   // 版面几何（旁批、跨列续注、书耳、题签、栏外校语要读）。
   guji-geom.update(gg)
 

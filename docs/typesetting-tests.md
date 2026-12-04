@@ -96,26 +96,20 @@ BIN=/path/to/typst tools/run-tests.sh
 <!-- last-run:start -->
 <!-- 本节由 tools/run-tests.sh 生成（数据来自 tests/out/last-run.json），请勿手改。 -->
 
-- 时间：2026-12-05 00:38:32 +0800（耗时 10 s）
+- 时间：2026-12-05 01:27:38 +0800（耗时 5 s）
 - typst：`typst 0.15.1 (695ff9bb)` — `/mnt/c/Users/mei/dsh/.research/vertical-typesetting/tategaki/../bin/typst-vertical.exe`
-- 范围：全部（跳过 `_*.typ` 草稿） · ppi 200 · 拼图 是
-- 结果：tests 6/6 · lib 1/1 · examples 6/6 · 拼图 2/2 · 量测 67 条 · **失败 0**
+- 范围：全部（跳过 `_*.typ` 草稿） · 跳过 examples · ppi 200 · 拼图 否
+- 结果：tests 6/6 · lib 1/1 · examples 0/0 · 拼图 0/0 · 量测 67 条 · **失败 0**
 
 | 文件 | 类型 | 结果 | 耗时 (s) | 量测 | 备注 |
 |---|---|---|---|---|---|
-| `tests/common.typ` | lib | pass | 0.06 | 0 |  |
-| `tests/core.typ` | test | pass | 0.23 | 20 | warn x1 |
-| `tests/guji.typ` | test | pass | 0.39 | 10 | warn x10 |
-| `tests/ja.typ` | test | pass | 0.24 | 15 |  |
-| `tests/kernel.typ` | test | pass | 0.24 | 9 | warn x1 |
-| `tests/note-break.typ` | test | pass | 0.32 | 0 | warn x4 |
-| `tests/tw.typ` | test | pass | 0.24 | 13 | warn x1 |
-| `examples/guji.typ` | example | pass | 0.38 | - | 6 png, warn x10 |
-| `examples/ja.typ` | example | pass | 0.37 | - | 12 png, warn x2 |
-| `examples/smoke.typ` | example | pass | 0.28 | - | 1 png, warn x2 |
-| `examples/tw.typ` | example | pass | 0.30 | - | 9 png, warn x1 |
-| `examples/guji-samples/daxue-zhangju.typ` | example | pass | 0.69 | - | 25 png, warn x10 |
-| `examples/guji-samples/lunyu-p11-full.typ` | example | pass | 0.21 | - | 1 png |
+| `tests/common.typ` | lib | pass | 0.07 | 0 |  |
+| `tests/core.typ` | test | pass | 0.31 | 20 | warn x1 |
+| `tests/guji.typ` | test | pass | 0.50 | 10 | warn x10 |
+| `tests/ja.typ` | test | pass | 0.37 | 15 |  |
+| `tests/kernel.typ` | test | pass | 0.29 | 9 | warn x1 |
+| `tests/note-break.typ` | test | pass | 0.40 | 0 | warn x4 |
+| `tests/tw.typ` | test | pass | 0.33 | 13 | warn x1 |
 
 量测明细（`tests/out/measure.json`）：
 
@@ -149,7 +143,7 @@ BIN=/path/to/typst tools/run-tests.sh
 | `tests/guji.typ` | `shapes` | `{"pj":[31.2,45.599999999999994],"s1":[56.69291338582677,56.69291338582677],"s2":[22.677165354330707,45.354330708661415],"s3":[45.354330708661415,68.03149606299213]}` |
 | `tests/guji.typ` | `page` | `{"page":5,"side":"left","ml":137.16377952755903,"mr":119.16377952755904}` |
 | `tests/guji.typ` | `after-breakable` | `{"x":239.1637795275591,"k":1.9999999999999978}` |
-{"name":"inline-note-start","value":[48.0,12.0]}]warning: unknown font family: 全字庫正楷體     ┌─ \\?\C:\Users\mei\dsh\.research\vertical-typesetting\tategaki\presets\guji.typ:2083:10     │2083 │     font: font,     │           ^^^^warning: unknown font family: tw-kai-98_1     ┌─ \\?\C:\Users\mei\dsh\.research\vertical-typesetting\tategaki\presets\guji.typ:2083:10     │2083 │     font: font,     │           ^^^^warning: unknown font family: 楷体     ┌─ \\?\C:\Users\mei\dsh\.research\vertical-typesetting\tategaki\presets\guji.typ:2083:10     │2083 │     font: font,     │           ^^^^warning: unknown font family: simkai     ┌─ \\?\C:\Users\mei\dsh\.research\vertical-typesetting\tategaki\presets\guji.typ:2083:10     │2083 │     font: font,     │           ^^^^warning: unknown font family: 华文楷体     ┌─ \\?\C:\Users\mei\dsh\.research\vertical-typesetting\tategaki\presets\guji.typ:2083:10     │2083 │     font: font,     │           ^^^^warning: unknown font family: kaiti sc     ┌─ \\?\C:\Users\mei\dsh\.research\vertical-typesetting\tategaki\presets\guji.typ:2083:10     │2083 │     font: font,     │           ^^^^warning: unknown font family: source han serif tc     ┌─ \\?\C:\Users\mei\dsh\.research\vertical-typesetting\tategaki\presets\guji.typ:2083:10     │2083 │     font: font,     │           ^^^^warning: unknown font family: noto serif tc     ┌─ \\?\C:\Users\mei\dsh\.research\vertical-typesetting\tategaki\presets\guji.typ:2083:10     │2083 │     font: font,     │           ^^^^warning: unknown font family: 宋体     ┌─ \\?\C:\Users\mei\dsh\.research\vertical-typesetting\tategaki\presets\guji.typ:2083:10     │2083 │     font: font,     │           ^^^^warning: unknown font family: noto serif cjk sc     ┌─ \\?\C:\Users\mei\dsh\.research\vertical-typesetting\tategaki\presets\guji.typ:2083:10     │2083 │     font: font,     │           ^^^^| `tests/ja.typ` | `em` | `10.0` |
+{"name":"inline-note-start","value":[48.0,12.0]}]warning: unknown font family: 全字庫正楷體     ┌─ \\?\C:\Users\mei\dsh\.research\vertical-typesetting\tategaki\presets\guji.typ:2102:10     │2102 │     font: font,     │           ^^^^warning: unknown font family: tw-kai-98_1     ┌─ \\?\C:\Users\mei\dsh\.research\vertical-typesetting\tategaki\presets\guji.typ:2102:10     │2102 │     font: font,     │           ^^^^warning: unknown font family: 楷体     ┌─ \\?\C:\Users\mei\dsh\.research\vertical-typesetting\tategaki\presets\guji.typ:2102:10     │2102 │     font: font,     │           ^^^^warning: unknown font family: simkai     ┌─ \\?\C:\Users\mei\dsh\.research\vertical-typesetting\tategaki\presets\guji.typ:2102:10     │2102 │     font: font,     │           ^^^^warning: unknown font family: 华文楷体     ┌─ \\?\C:\Users\mei\dsh\.research\vertical-typesetting\tategaki\presets\guji.typ:2102:10     │2102 │     font: font,     │           ^^^^warning: unknown font family: kaiti sc     ┌─ \\?\C:\Users\mei\dsh\.research\vertical-typesetting\tategaki\presets\guji.typ:2102:10     │2102 │     font: font,     │           ^^^^warning: unknown font family: source han serif tc     ┌─ \\?\C:\Users\mei\dsh\.research\vertical-typesetting\tategaki\presets\guji.typ:2102:10     │2102 │     font: font,     │           ^^^^warning: unknown font family: noto serif tc     ┌─ \\?\C:\Users\mei\dsh\.research\vertical-typesetting\tategaki\presets\guji.typ:2102:10     │2102 │     font: font,     │           ^^^^warning: unknown font family: 宋体     ┌─ \\?\C:\Users\mei\dsh\.research\vertical-typesetting\tategaki\presets\guji.typ:2102:10     │2102 │     font: font,     │           ^^^^warning: unknown font family: noto serif cjk sc     ┌─ \\?\C:\Users\mei\dsh\.research\vertical-typesetting\tategaki\presets\guji.typ:2102:10     │2102 │     font: font,     │           ^^^^| `tests/ja.typ` | `em` | `10.0` |
 | `tests/ja.typ` | `pitch` | `17.0` |
 | `tests/ja.typ` | `tcy-38` | `[10.0,10.0]` |
 | `tests/ja.typ` | `tcy-2026` | `[10.0,10.0]` |

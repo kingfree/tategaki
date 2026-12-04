@@ -612,6 +612,8 @@
 ///   JLReq 2.6.3：偶数页放高级标题、奇数页放低级标题）。
 /// - `header-mode`：`"both"`（両柱）或 `"odd"`（片柱，只在奇数页排）。
 /// - `header-indent` / `number-indent`：从版心边缘向内缩进（JLReq 2.6.1 b：0 或 1em）。
+/// - `header-side` / `number-side`：柱 / ノンブル放哪一侧：`"outer"`（默认，小口寄り）/
+///   `"inner"`（ノド寄り）/ `"left"` / `"right"`。
 /// - `header-gap` / `number-gap`：与版面的最小间距；`auto` = 1 × `font-size`。
 ///   给了长度就按绝对值用（注意写 `1em` 会按调用处的字号解析）。
 /// - `numbering`：ノンブル的编号格式（`"1"`、`"一"`、`"i"`、`"I"`、`"a"`、`"A"`；
@@ -631,10 +633,12 @@
   header-odd: auto,
   header-even: auto,
   header-mode: "both",
+  header-side: "outer",
   header-indent: 0pt,
   header-gap: auto,
   number: true,
   numbering: "1",
+  number-side: "outer",
   number-indent: 0pt,
   number-gap: auto,
   font: none,
@@ -674,7 +678,7 @@
       marginal(
         odd: odd-head,
         even: even-head,
-        side: "outer",
+        side: header-side,
         indent: header-indent,
         gap: head-extra,
         v: bottom,
@@ -690,7 +694,7 @@
       tcy-off.update(true)
       marginal(
         content: counter(page).display(numbering),
-        side: "outer",
+        side: number-side,
         indent: number-indent,
         gap: foot-extra,
         v: top,

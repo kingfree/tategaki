@@ -45,8 +45,8 @@
 #let ja-book(
   paper: "a5", font-size: 10pt, chars-per-line: 44, lines: 18, line-pitch: 1.7,
   margin: auto, title: none, header: auto, header-odd: auto, header-even: auto,
-  header-mode: "both", header-indent: 0pt, header-gap: auto,
-  number: true, numbering: "1", number-indent: 0pt, number-gap: auto,
+  header-mode: "both", header-side: "outer", header-indent: 0pt, header-gap: auto,
+  number: true, numbering: "1", number-side: "outer", number-indent: 0pt, number-gap: auto,
   font: none, tcy: true, tcy-digits: 2, body,
 )
 ```
@@ -57,7 +57,7 @@
 | `line-pitch` | `1.7`（行送 1.7zw = 字 1zw + 行间 0.7zw） | JLReq 2.4.2 注：行間にルビ・圏点・傍線などを配置しても行間は一定。0.7zw 足以容纳 1/2 字号的ルビ／圏点 |
 | 右綴じ・奇数页在左 | 固定（`book` 的 `binding: right`） | JLReq 2.2.3（縦組は右綴じ）、2.6.2 注（右ページが偶数、左ページが奇数） |
 | `header-gap` / `number-gap` | `auto` = 1 × `font-size` | JLReq 2.6.1 a：柱・ノンブルと基本版面との上下方向の最低の空き量は基本版面の文字サイズの全角アキ |
-| 柱 / ノンブル的位置 | 天頭小口 / 地側小口（`marginal` 的 `side: "outer"`） | JLReq 2.6.1（天・小口寄りに柱） |
+| 柱 / ノンブル的位置 | `header-side` / `number-side`，默认 `"outer"`（天頭小口 / 地側小口）；可给 `"inner"`（ノド寄り）/ `"left"` / `"right"` | JLReq 2.6.1（天・小口寄りに柱） |
 | `header-odd` / `header-even` / `header-mode` | 両柱方式 | JLReq 2.6.3 |
 | `header-indent` / `number-indent` | `0pt` | JLReq 2.6.1 b（0 又は 1em） |
 | `tcy` / `tcy-digits` | `true` / `2` | JLReq 3.2.5（短い数字列は縦中横） |

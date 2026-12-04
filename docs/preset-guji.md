@@ -96,7 +96,7 @@ box(width:, height: 1em, baseline: 50%, place(top + left, dx:, dy:, …))
 | `guji-jiazhu` | `guji-jiazhu(right, ..rest)`；`size: 0.5em`、`fill: black`、`bracket: true`（`true` / `false` / `none` / `"open"` / `"close"` / `(open:, close:)`）、`breakable: false` | 夹注：两小列齐头并排、括弧 2 倍注文字号；传统双行夹注**不带括号**（严耕望《治史经验谈》：括号是后来排印加的）。`breakable: true` 时转调 `core.typ` 的 `inline-note(..., row-align: "start", breakable: true)`：放不下时第一段（带开括弧）排在本列末尾，其余从下一列列首接着排 |
 | `guji-jiazhu-xu` | `guji-jiazhu-xu(body, rows: 16, size: 0.5em, bracket: true, fill: black)` | 跨列续注：把长注按 `2 × rows` 字切段，每段是一个**内部平衡**的双行小注块（右小列 = 前一半、左小列 = 后一半），段间强制换列；一段放不下时内核把整段挪到下一列（不需要 introspection，长文档也稳定）。`rows: 16` = 32 字 = 8 格。读法是「右列自上而下、再左列」，所以段必须内部平衡，不能让内核在行间断 |
 | `guji-judou-mark` | `guji-judou-mark(kind: "circle", size: 0.32em, color: auto, stroke: 0.045em)` | 句读号：落在上一字右下（沿行上 0.15em、右格线内 0.20em），零宽 |
-| `guji-judou` | `guji-judou(body, color: auto, size: 0.32em, drop: true)` | 句读模式（可当 show 规则）：句＝小圈、读＝小点 |
+| `guji-judou` | `guji-judou(body, color: auto, size: 0.32em, drop: true)` | 句读模式（可当 show 规则）：句＝小圈、读＝小点。`guji-book(punctuation: "judou")` 会把它同时装到**夹注**里（夹注在 `context` 里排，外层 show 规则够不到，所以 `guji-jiazhu` 读 `guji-punct-mode` / `guji-punct-judou` 自己再转一次） |
 | `guji-quandian` | `guji-quandian(body, kind: "ju", color: auto, size: 0.32em, stroke: 0.045em)`；`kind`: `"ju"` 句圈 ○ / `"dou"` 读点 、 / `"zhu"` 朱笔圈点（强制朱色）/ `"zhuozhong"` 着重圈 ◎（逐字排在字右侧行间） | 元明刻本「句读符号…均加于正文右侧」；清人归有光朱、黄、黑、青四色圈点 |
 | `guji-meipi` | `guji-meipi(body, size: 0.5em, color: auto, frame-top: auto, gap: 0.2em)` | 眉批：天头小字，与所在正文列对齐，零宽 |
 | `guji-pangpi` | `guji-pangpi(body, size: 0.5em, color: auto, side: "right", shift: 0pt)` | 旁批：行间小字，与所批文字对齐，不撑厚行；「旁批位于正文行间，有旁批的评点本一般会取消栏线」 |
