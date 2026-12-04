@@ -1,0 +1,36 @@
+% f-utarticle-uplatex.tex
+% 变体 f: upLaTeX + utarticle（经典 upLaTeX 竖排类）→ dvipdfmx
+%
+% 构建（在 latex-baseline/src 下执行）:
+%   uplatex -interaction=nonstopmode -halt-on-error f-utarticle-uplatex.tex
+%   dvipdfmx -p a5 -o f-utarticle-uplatex.pdf f-utarticle-uplatex.dvi
+%
+% 语料引入方式: \input{../../corpus/neko.txt}（upLaTeX 默认 UTF-8 输入）
+%
+% 版面参数同 e。jt2mc.fd/jy2mc.fd 里明朝是 s*[0.962216]upjisr-{v,h}，
+% 这里覆盖成 s*[1]upjisr-{v,h}，让 1zw = 10bp（若 upjisr 自身还带 0.962216 因子，
+% 实测后改成 1.039266，见 SPEC.md）。
+\documentclass[a5paper,10pt]{utarticle}
+\pagestyle{empty}
+\makeatletter
+\renewcommand{\normalsize}{\@setfontsize\normalsize{10bp}{17bp}}
+\InputIfFileExists{jt2mc.fd}{}{}
+\InputIfFileExists{jy2mc.fd}{}{}
+\DeclareFontShape{JT2}{mc}{m}{n}{<-> s*[1]upjisr-v}{}
+\DeclareFontShape{JY2}{mc}{m}{n}{<-> s*[1]upjisr-h}{}
+\makeatother
+\normalsize
+\setlength{\parindent}{10bp}
+\setlength{\textwidth}{440bp}
+\setlength{\textheight}{306bp}
+\setlength{\headheight}{0pt}
+\setlength{\headsep}{0pt}
+\setlength{\footskip}{0pt}
+\setlength{\oddsidemargin}{\dimexpr 56.7636bp-1in\relax}
+\setlength{\evensidemargin}{\oddsidemargin}
+\setlength{\topmargin}{\dimexpr 75bp-1in\relax}
+\begin{document}
+\setlength{\topskip}{5bp}
+\setlength{\maxdepth}{2.5bp}
+\input{../../corpus/neko.txt}
+\end{document}

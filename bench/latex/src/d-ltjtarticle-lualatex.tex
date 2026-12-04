@@ -1,0 +1,47 @@
+% d-ltjtarticle-lualatex.tex
+% 变体 d: LuaLaTeX + LuaTeX-ja 的 ltjtarticle（经典竖排类）
+%
+% 构建（在 latex-baseline/src 下执行）:
+%   lualatex -interaction=nonstopmode -halt-on-error d-ltjtarticle-lualatex.tex
+%
+% 语料引入方式: \input{../../corpus/neko.txt}（UTF-8 原样读取）
+%
+% 经典 tate 类在 LuaTeX-ja 下的版面参数（实测得到，见 SPEC.md）:
+%   \textwidth  = 行方向の長さ（行长）= 440bp
+%   \textheight = 行排列方向の長さ   = 306bp
+%   版面（物理坐标）= [1in+\oddsidemargin, 1in+\oddsidemargin+\textheight]
+%                    x [1in+\topmargin+\headheight+\headsep, +textwidth]
+%   首行在版面右端：baseline = 版面右端 - \topskip，字面框 = [baseline-\Cht, baseline+\Cdp]
+%   LuaTeX-ja 的 \Cht=\Cdp=0.5zw，所以 \topskip=\Cht=5bp 时字面框右缘 = 版面右端。
+%   → \oddsidemargin = 56.7636bp-1in（版面左端 56.7636，右端 362.7636）
+%   → \topmargin     = 75bp-1in     （版面上端 75，下端 515）
+%
+% 和文字号的坑: lltjdefs.sty 在类载入时就把 JT3/JY3 的明朝声明成
+%   <-> s*[0.962216] file:HaranoAjiMincho-Regular.otf:-kern;jfm=ujisv
+% 这个 0.962216 是写死在 shape 里的（\Cjascale 之后再改、\setmainjfont[scale=1]
+% 都没用，因为 shape 已经声明完）。要让 1zw = 10bp，就把 \f@size 设成
+% 10bp/0.962216 = 10.39268bp，再把欧文字体用 fontspec 的 Scale=0.962216 拉回 10bp。
+% 这样和文 = 0.962216 x 10.39268bp = 10bp，欧文 = 0.962216 x 10.39268bp = 10bp。
+\documentclass[a5paper,10pt]{ltjtarticle}
+\usepackage{luatexja-fontspec}
+\setmainfont[Scale=0.962216]{HaranoAjiMincho-Regular.otf}
+\setmainjfont{HaranoAjiMincho-Regular.otf}
+\pagestyle{empty}
+\makeatletter
+\renewcommand{\normalsize}{\@setfontsize\normalsize{10.39268bp}{17bp}}
+\makeatother
+\normalsize
+\setlength{\parindent}{10bp}      % 段首缩进 1zw
+\setlength{\topskip}{5bp}         % = 1\Cht（LuaTeX-ja: 0.5zw）
+\setlength{\maxdepth}{2.5bp}
+\setlength{\textwidth}{440bp}
+\setlength{\textheight}{306bp}
+\setlength{\headheight}{0pt}
+\setlength{\headsep}{0pt}
+\setlength{\footskip}{0pt}
+\setlength{\oddsidemargin}{\dimexpr 56.7636bp-1in\relax}
+\setlength{\evensidemargin}{\oddsidemargin}
+\setlength{\topmargin}{\dimexpr 75bp-1in\relax}
+\begin{document}
+\input{../../corpus/neko.txt}
+\end{document}

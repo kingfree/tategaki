@@ -1,0 +1,12 @@
+[package]
+name = "tategaki"
+version = "0.1.0"
+entrypoint = "lib.typ"
+authors = ["Meimei <mei@nijino.tech>"]
+license = "Apache-2.0"
+description = "Vertical (tategaki) typesetting for Japanese and Chinese: book template, region presets, tate-chu-yoko and ruby — on top of the typst vertical writing mode kernel patch."
+repository = "https://github.com/kingfree/tategaki"
+keywords = ["vertical", "tategaki", "japanese", "chinese", "cjk", "ruby"]
+categories = ["layout"]
+compiler = "0.15.1"
+exclude = ["examples", "docs", "bench"]

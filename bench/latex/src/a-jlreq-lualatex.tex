@@ -1,0 +1,39 @@
+% a-jlreq-lualatex.tex
+% 变体 a: LuaLaTeX + jlreq (tate 路线)
+%
+% 构建（在 latex-baseline/src 下执行）:
+%   lualatex -interaction=nonstopmode -halt-on-error a-jlreq-lualatex.tex
+%
+% 语料引入方式: \input{../../corpus/neko.txt}
+%   neko.txt 是 UTF-8(无 BOM)、LF、段落之间空一行的纯文本；LuaLaTeX 直接按 UTF-8 读，
+%   空行 = 段落结束。语料文件一个字节都不改。
+%
+% 规格（全部用 bp = PDF pt，1bp = 1/72 inch，typst 的 pt 也是这个）:
+%   纸张 A5 竖向 148mm x 210mm = 419.5276bp x 595.2756bp
+%   字体 HaranoAjiMincho Regular 10bp（1zw = 10bp）
+%   行长 440bp = 44 字；行送 17bp；18 行
+%   版心左上 (56.764, 75) 右下 (362.764, 515) → 首行字面框右缘 362.764bp
+%
+% jlreq 的键（注意）:
+%   * linepitch 不是 jlreq 的键；行送是 baselineskip（默认 17zw/10 = 1.7zw）。
+%   * line_length / number_of_lines / gutter / foot_space / head_space / baselineskip
+%     都是「类选项」(class option)，不是 \jlreqsetup 的键。
+%   * tate 时 gutter = 奇数页右侧（首行一侧）的边距，量到首行字面框右缘。
+%   * tate 时版面上端 = \paperheight - line_length - foot_space；行首（行的起点）就在
+%     版面上端，段落首行再缩进 1zw。所以「行方向从 y=75 到 y=515」= 版面 [75,515]，
+%     foot_space = 595.2756 - 440 - 75 = 80.2756bp（= 规格里的 bottom）。
+\documentclass[tate,book,paper=a5,fontsize=10bp,
+  line_length=440bp,number_of_lines=18,baselineskip=17bp,
+  gutter=56.7636bp,foot_space=80.2756bp]{jlreq}
+\usepackage{luatexja-fontspec}
+% 拉丁字母/数字也用 HaranoAjiMincho（与 typst 侧同一份字体文件）
+\setmainfont{HaranoAjiMincho-Regular.otf}
+\pagestyle{empty}
+% book(=twoside) 会让奇偶页的 gutter/fore-edge 互换；规格要求所有页相同，
+% 所以把 \evensidemargin 钉成和 \oddsidemargin 一样。
+\makeatletter
+\setlength{\evensidemargin}{\oddsidemargin}
+\makeatother
+\begin{document}
+\input{../../corpus/neko.txt}
+\end{document}

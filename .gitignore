@@ -1,0 +1,15 @@
+# 对标产物（可由脚本重新生成）
+bench/typst/out/*.pdf
+bench/typst/out/*.png
+bench/typst/out/*.txt
+bench/typst/out/*.log
+bench/typst/out/*-glyphs.json
+bench/typst/out/*-geometry.json
+bench/latex/out/
+bench/latex/.scratch/
+bench/latex/src/*.aux
+bench/latex/src/*.log
+bench/latex/src/*.dvi
+bench/latex/src/*.pdf
+examples/*.png
+examples/*.pdf

@@ -1,0 +1,21 @@
+% b-jlreq-uplatex.tex
+% 变体 b: upLaTeX + jlreq → dvipdfmx
+%
+% 构建（在 latex-baseline/src 下执行）:
+%   uplatex -interaction=nonstopmode -halt-on-error b-jlreq-uplatex.tex
+%   dvipdfmx -o b-jlreq-uplatex.pdf b-jlreq-uplatex.dvi
+%
+% 语料引入方式: \input{../../corpus/neko.txt}（UTF-8 原样读取，upLaTeX 默认 UTF-8 输入）
+%
+% 规格同 a。upLaTeX 的 \Cht=0.88zw、\Cdp=0.12zw（与 LuaTeX-ja 的 0.5/0.5 不同），
+% 所以 gutter / foot_space 的取值与 a 不同，具体数值由实测校准（见 SPEC.md）。
+\documentclass[tate,book,paper=a5,fontsize=10bp,
+  line_length=440bp,number_of_lines=18,baselineskip=17bp,
+  gutter=56.7636bp,foot_space=80.2756bp]{jlreq}
+\pagestyle{empty}
+\makeatletter
+\setlength{\evensidemargin}{\oddsidemargin}
+\makeatother
+\begin{document}
+\input{../../corpus/neko.txt}
+\end{document}

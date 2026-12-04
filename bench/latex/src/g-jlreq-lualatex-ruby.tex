@@ -1,0 +1,26 @@
+% g-jlreq-lualatex-ruby.tex
+% 变体 g（可选）: LuaLaTeX + jlreq[tate] + luatexja-ruby —— 只用来演示 LaTeX 能做到什么
+%
+% 构建（在 latex-baseline/src 下执行）:
+%   python3 ../tools/make_ruby_corpus.py ../corpus/neko.txt g-corpus-ruby.tex
+%   lualatex -interaction=nonstopmode -halt-on-error g-jlreq-lualatex-ruby.tex
+%
+% 语料引入方式: \input{g-corpus-ruby.tex}
+%   该文件由 tools/make_ruby_corpus.py 从 ../../corpus/neko.txt 生成：
+%   只把「吾輩」「見当」「掌」换成 \ruby{...}{...}，其余字节原样（见生成脚本）。
+%   注意：这是唯一一处对语料做机械变换的地方，a–f 六个变体都是直接 \input 原始 neko.txt。
+%
+% 版面与变体 a 完全相同（同一组 jlreq 类选项）。
+\documentclass[tate,book,paper=a5,fontsize=10bp,
+  line_length=440bp,number_of_lines=18,baselineskip=17bp,
+  gutter=56.7636bp,foot_space=80.2756bp]{jlreq}
+\usepackage{luatexja-fontspec}
+\setmainfont{HaranoAjiMincho-Regular.otf}
+\usepackage{luatexja-ruby}
+\pagestyle{empty}
+\makeatletter
+\setlength{\evensidemargin}{\oddsidemargin}
+\makeatother
+\begin{document}
+\input{g-corpus-ruby.tex}
+\end{document}

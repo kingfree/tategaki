@@ -1,0 +1,43 @@
+% e-tarticle-platex.tex
+% 变体 e: pLaTeX + tarticle（经典 pLaTeX 竖排类）→ dvipdfmx
+%
+% 构建（在 latex-baseline/src 下执行）:
+%   platex -interaction=nonstopmode -halt-on-error e-tarticle-platex.tex
+%   dvipdfmx -p a5 -o e-tarticle-platex.pdf e-tarticle-platex.dvi
+%
+% 语料引入方式: \input{../../corpus/neko.txt}（本机 platex 默认 UTF-8 输入）
+%
+% 版面参数同 d（pTeX 版）:
+%   pTeX 的 tate：字面框以 baseline 为中心（[baseline-0.5zw, baseline+0.5zw]），
+%   baseline = 版面右端 - \topskip。所以 \topskip=0.5zw=5bp 时字面框右缘 = 版面右端。
+%   （类的 \topskip=1\Cht 是横组度量 0.88zw，这里改成 0.5zw 让字面框贴齐版面右端。）
+% ASCII（数字/拉丁字母）用 pLaTeX 默认的 Computer Modern（cmr10）——
+% pLaTeX 无法直接把 OTF 的拉丁字形交给欧文字体，见 SPEC.md。
+\documentclass[a5paper,10pt]{tarticle}
+\pagestyle{empty}
+\makeatletter
+\renewcommand{\normalsize}{\@setfontsize\normalsize{10bp}{17bp}}
+% jt1mc.fd/jy1mc.fd 里明朝是 sgen*tmin（= 0.962216 x \f@size）。
+% 先把 .fd 读进来再覆盖成 s*[1/0.962216]tmin10，让 1zw = 10bp。
+\InputIfFileExists{jt1mc.fd}{}{}
+\InputIfFileExists{jy1mc.fd}{}{}
+\DeclareFontShape{JT1}{mc}{m}{n}{<-> s*[1.039266]tmin10}{}
+\DeclareFontShape{JY1}{mc}{m}{n}{<-> s*[1.039266]tmin10}{}
+\makeatother
+\normalsize
+\setlength{\parindent}{10bp}
+\setlength{\textwidth}{440bp}
+\setlength{\textheight}{306bp}
+\setlength{\headheight}{0pt}
+\setlength{\headsep}{0pt}
+\setlength{\footskip}{0pt}
+\setlength{\oddsidemargin}{\dimexpr 56.7636bp-1in\relax}
+\setlength{\evensidemargin}{\oddsidemargin}
+\setlength{\topmargin}{\dimexpr 75bp-1in\relax}
+\begin{document}
+% \adjustbaseline（类在 \begin{document} 里跑）会把 \topskip 设成 1\Cht(tate)=7.776bp，
+% 这里在它之后改成 0.5zw=5bp，让首行字面框右缘 = 版面右端 362.7636bp。
+\setlength{\topskip}{5bp}
+\setlength{\maxdepth}{2.5bp}
+\input{../../corpus/neko.txt}
+\end{document}

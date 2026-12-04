@@ -1,0 +1,22 @@
+% c-jlreq-platex.tex
+% 变体 c: pLaTeX + jlreq → dvipdfmx
+%
+% 构建（在 latex-baseline/src 下执行）:
+%   platex -interaction=nonstopmode -halt-on-error c-jlreq-platex.tex
+%   dvipdfmx -o c-jlreq-platex.pdf c-jlreq-platex.dvi
+%
+% 语料引入方式: \input{../../corpus/neko.txt}
+%   本机 TeX Live 2025/Debian 的 platex 是 e-pTeX，默认输入编码已是 UTF-8
+%   （platex --version 显示 "(utf8.euc)"），所以 UTF-8 语料可以直接 \input。
+%
+% 规格同 a。pLaTeX 的 \Cht=0.88zw、\Cdp=0.12zw，gutter / foot_space 由实测校准。
+\documentclass[tate,book,paper=a5,fontsize=10bp,
+  line_length=440bp,number_of_lines=18,baselineskip=17bp,
+  gutter=56.7636bp,foot_space=80.2756bp]{jlreq}
+\pagestyle{empty}
+\makeatletter
+\setlength{\evensidemargin}{\oddsidemargin}
+\makeatother
+\begin{document}
+\input{../../corpus/neko.txt}
+\end{document}
