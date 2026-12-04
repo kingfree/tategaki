@@ -1,62 +1,50 @@
 # tategaki — typst 竖排宏包
 
-竖排（縦組み / 直排）书籍排版：**书籍模板**、**区域预设**、**縦中横**、**ルビ**。
-全部用用户态原语实现，不改 typst 内核。
+竖排（縦組み / 直排）排版：**书籍模板**、**区域预设**（日文 / 港台繁体 / 古籍）、**縦中横**、**ルビ / 注音**、
+**割注 / 夹注**、**着重号 / 圏点 / 专名号**、**标点位置校正**。全部用用户态原语实现，不改 typst 内核。
 
 ## 前置：需要竖排内核
 
 官方 typst 0.15.1 没有 `text(dir: ttb)`。本包依赖内核补丁：
 
 - 仓库：<https://github.com/kingfree/typst>，分支 `feat/vertical-min`
-- 说明：[`docs/vertical-kernel.md`](docs/vertical-kernel.md)
+- 说明：[`docs/vertical-kernel.md`](docs/vertical-kernel.md)；语言支持见 [`docs/vertical-support.md`](docs/vertical-support.md)
 
-因此本包**不能**从 Typst Universe 安装（Universe 用官方 typst 编译），请用本地路径导入：
-
-```typst
-#import "path/to/tategaki/lib.typ": book, tate, tcy, ruby
-```
+因此本包**不能**从 Typst Universe 安装（Universe 用官方 typst 编译），请用本地路径导入。
 
 ## 用法
 
 ```typst
-#import "../lib.typ": book, tcy, ruby
+#import "path/to/tategaki/lib.typ": ja-book, tw-book, guji-book, tcy, ruby
 
-#show: book.with(
-  preset: "ja",          // "ja" | "tw" | "cn"
-  paper: "a5",
-  font-size: 10pt,
-  chars-per-line: 44,    // 字詰め
-  lines: 18,             // 行数
-  line-pitch: 1.7,       // 行送（zw）
-  header: [吾輩は猫である],
-)
+// 日文（JLReq）
+#show: ja-book.with(paper: "a5", title: [吾輩は猫である])
+明治#tcy[38]年、#ruby("吾輩", "わがはい")は猫である。
 
-明治#tcy[38]年#tcy[12]月、#ruby("吾輩", "わがはい")は猫である。名前はまだ無い。
+// 港台繁体（CLReq）
+#show: tw-book.with(paper: "a5", title: [金剛經])
+
+// 古籍（线装书版式）
+#show: guji-book.with(chars-per-line: 20, lines: 8, title: [金剛經], volume: [卷一])
 ```
 
-`examples/smoke.typ` 是可编译的最小示例。
+可编译的示例：`examples/smoke.typ`、`examples/ja.typ`、`examples/tw.typ`、`examples/guji.typ`，
+以及真实古籍影像的试排 `examples/out/guji/samples/lunyu-p11.typ`（说明见 [`docs/guji-samples.md`](docs/guji-samples.md)）。
 
-## API
-
-| 函数 | 作用 |
-|---|---|
-| `book(preset:, paper:, font-size:, chars-per-line:, lines:, line-pitch:, margin:, header:, footer:, body)` | 竖排书籍模板：右綴じ、奇偶页镜像页边距（`margin: auto` 时按字詰め/行数反推版心）、行送、首行缩进、两端对齐、横排页眉与页码 |
-| `tate(body)` | 只把作用域切成竖排 |
-| `tcy(body)` | 縦中横：2–3 位数字横排塞进一格（用 `hwid` 半角字形 + 逆时针 90° 旋转） |
-| `ruby(base, reading, size: 0.5em)` | ルビ：竖排时注音在字右侧，横排时在上方（用户态近似，不做溢出与 2:1 字间调整） |
-
-预设只决定 `lang` / `region`（内核据此选 JIS / CNS / GB 标点风格）与字体候选链；
-标点位置本身由字体的 `vert` 字形决定。
-
-## 目录
+## 结构
 
 ```
-lib.typ            宏包入口
-typst.toml         包元数据
-examples/          示例
-docs/              内核设计与对标报告
-bench/             与 LaTeX 日文竖排引擎的对标：语料、脚本、结果、图
+lib.typ            入口：导出 core 与三个预设
+core.typ           与语言无关的原语：book / tate / tcy / tcy-rule / ruby /
+                   side-note / inline-note / emphasis-mark / marginal / punct-shift
+presets/ja.typ     日文（JLReq）：ja-book、ja-ruby-mono/jukugo/group、ja-warichu、ja-kenten
+presets/tw.typ     港台繁体（CLReq）：tw-book、tw-punct-shift、tw-zhuozhong、tw-xian、tw-bopomofo
+presets/guji.typ   古籍：guji-book、guji-jiazhu、guji-judou、guji-meipi、guji-seal(-at)
+docs/              内核设计、语言支持、预设说明、对标报告、古籍样张试排
+bench/             与 LaTeX 日文竖排引擎的对标：语料、字体、typst 与 LaTeX 源码、脚本、图
 ```
+
+API 与默认值见 [`docs/presets.md`](docs/presets.md)。
 
 ## 对标结果摘要
 

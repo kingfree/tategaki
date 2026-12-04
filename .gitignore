@@ -13,3 +13,6 @@ bench/latex/src/*.dvi
 bench/latex/src/*.pdf
 examples/*.png
 examples/*.pdf
+
+examples/out/
+bench/guji-samples/
