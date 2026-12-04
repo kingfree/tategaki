@@ -17,6 +17,8 @@
 | `ruby(base, reading, size:)` | 简单注音（占行内位置） |
 | `side-note(base, reading, kind:, size:, side:, spread:, align:, offsets:)` | 旁注引擎：注音层 `place` 到盒外，不撑厚行；长度不等时按 2:1 调整字间；`offsets` 给每个注音项一个 `(dx, dy)` 偏移（注音调号定位用） |
 | `inline-note(body, size:, bracket:, bracket-scale:, gap:)` | 行内双行小注（割注 / 夹注） |
+| `inline-note-line(body, size:, fill:, bracket:, bracket-scale:)` | 单行小注（一行割注 / 点校本夹注）：小字沿本列继续排、不占额外列宽；逐字装进「厚 = 正文字号」的盒子，所以注文再长也不会把列撑瘦（直接 `text(size: 0.7em)` 会让整列只剩 0.7em 厚、列距跟着变）。长注自然跨列跨页，不需要切段 |
+| `title-inline(body, size:, fill:)` | 标题字：字号大于正文但**列距不变**（逐字 1em 厚盒，字形向行间对称溢出）；返回行内内容，后面的正文 / 注可以接着排在同一列 |
 | `emphasis-mark(body, mark:, size:, side:)` | 着重号 / 圏点 |
 | `marginal(content:, odd:, even:, side:, binding:, indent:, gap:, v:, size:, only:)` | 柱 / 页码等页边内容，按奇偶页对齐小口或订口 |
 | `punct-shift(shifts, body)` | 按字符把标点 `move` 到指定位置（值是 `(dx, dy)`，单位 em，转置空间）。`move` 是块级元素，行内用要包进显式宽度的 `box`，代价是被包住的标点不再参与内核的标点挤压 |

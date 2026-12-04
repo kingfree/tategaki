@@ -747,6 +747,100 @@
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
+// 单行小注（一行割注 / 点校本夹注）
+// ─────────────────────────────────────────────────────────────────────────────
+
+/// 单行小注：小字**沿本列继续排**，不占额外列宽、不另起一列（割注的一行式）。
+///
+/// 与 `inline-note`（双行割注 / 古籍集注）的区别：注只占一个小字的高（宽），
+/// 走的是普通行内流，所以长注会像正文一样自然跨列、跨页，不需要切段。
+///
+/// **为什么逐字装盒子**：小字只有 `size`（默认 0.7em）厚，若直接 `text(size: 0.7em)`，
+/// 整列只剩 0.7em 厚，列距会变（大字标题撑宽列间距是同一个毛病）。逐字包进
+/// 「厚 = 正文字号、宽 = 字宽」的盒子，注就钉在 1em 的列里，小字在列内居中。
+/// 代价：注文里的标点不参与内核的约物挤压（`。` `、` 按整格走），行内禁则也只在盒外生效。
+///
+/// - `body`：注文，`str`（推荐；标点按字面排）或 content（content 会被转成字符串）。
+/// - `size`：注文字号（相对正文字号），默认 0.7em。
+/// - `fill`：颜色，默认继承。
+/// - `bracket`：首尾括弧，例如 `("〔", "〕")`；`none` 不加。括弧随注同样厚。
+/// - `bracket-scale`：括弧字号倍数（相对注文字号），默认 1。
+#let inline-note-line(
+  body,
+  size: 0.7em,
+  fill: auto,
+  bracket: none,
+  bracket-scale: 1,
+) = context {
+  let thick = text.size
+  let ink = if fill == auto { text.fill } else { fill }
+  // content → str：逐字排要在字符串上切。
+  let s = if type(body) == str {
+    body
+  } else if type(body) == content and body.has("text") {
+    body.text
+  } else {
+    ""
+  }
+  let one(c, fs) = box(
+    width: measure(text(size: fs, c)).width,
+    height: thick,
+    baseline: 50%,
+    place(
+      top + left,
+      dx: 0pt,
+      dy: (thick - fs) / 2,
+      // 竖排里小字的字面框比字号矮，`dy` 只把 em 框往下推一半，视觉上仍在列中。
+      text(size: fs, fill: ink, c),
+    ),
+  )
+  let cells = s.clusters().map(c => one(c, size))
+  let open = if type(bracket) == array { bracket.at(0) } else if bracket == none { none } else { bracket }
+  let close = if type(bracket) == array { bracket.at(1) } else if bracket == none { none } else { bracket }
+  if cells.len() == 0 { [] } else {
+    let out = ()
+    if open != none { out.push(one(open, size * bracket-scale)) }
+    out += cells
+    if close != none { out.push(one(close, size * bracket-scale)) }
+    out.join()
+  }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// 固定列距的标题
+// ─────────────────────────────────────────────────────────────────────────────
+
+/// 标题字：字号大于正文，但**列距不变**（逐字包进 1em 厚的盒子，字形向行间溢出）。
+///
+/// 为什么需要它：正文里直接放 `text(size: 1.3em, …)` 时，那一列的厚度会被撑到 1.3em，
+/// 整页的列位置跟着偏（古籍的「章节标题后文字不居中」就是这么来的）。把每个字装进
+/// 「厚 = 正文字号」的盒子里，柱子宽仍是 1em，字形只向两侧行间各溢出 (size − 1em)/2。
+/// 行间 = `行送 − 正文字号`，默认 0.5em 以上，1.3em 的字只溢出 0.15em，不会压到邻列。
+///
+/// - `body`：标题文字（`str` 或 content；content 会取其中的文本）。
+/// - `size`：标题字号（相对正文字号），默认 1.3em。
+/// - `fill`：颜色，`auto` = 继承。
+#let title-inline(body, size: 1.3em, fill: auto) = context {
+  let thick = text.size
+  let ink = if fill == auto { text.fill } else { fill }
+  let s = if type(body) == str {
+    body
+  } else if type(body) == content and body.has("text") {
+    body.text
+  } else {
+    ""
+  }
+  let one(c) = box(
+    width: measure(text(size: size, c)).width,
+    height: thick,
+    baseline: 50%,
+    place(top + left, dx: 0pt, dy: (thick - size) / 2, text(size: size, fill: ink, c)),
+  )
+  let cells = s.clusters().map(one)
+  if cells.len() == 0 { [] } else { cells.join() }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
 // 页边内容
 // ─────────────────────────────────────────────────────────────────────────────
 

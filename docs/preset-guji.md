@@ -80,7 +80,7 @@ box(width:, height: 1em, baseline: 50%, place(top + left, dx:, dy:, …))
 
 | 函数 | 签名与默认值 | 依据 |
 |---|---|---|
-| `guji-book` | `guji-book(paper: "a5", font-size: 12pt, chars-per-line: 20, lines: 8, line-pitch: 1.8, font: guji-fonts, lang: "zh", region: "TW", punctuation: "none", punct-fix: false, judou-color: auto, frame: "double", frame-stroke: 1pt, frame-inner-stroke: 0.4pt, frame-gap: 1.5pt, frame-pad: 0pt, rules: true, rule-stroke: 0.4pt, rule-color: black, jiehang: auto, banxin: true, banxin-side: "auto", banxin-width: 1.5, title: none, volume: none, juan: none, page-numbering: "一", xiangbi: true, xiangbi-width: 0.3, yuwei: "double", yuwei-height: 0.9em, upper-ratio: 0.26, middle-ratio: 0.58, title-size: 0.8em, small-size: 0.55em, shuer: none, shuer-side: "auto", shuer-size: 0.5em, margin: auto, line-probe: true, ink: black, zhu: guji-zhu-default, paper-color: white, body)` | 版框 / 界行 / 版心各型见上表；`punctuation`: `"none"` 白文、`"modern"` 保留现代标点、`"judou"` 转成句读号；`zhu` 是批注 / 圈点 / 句读 / 校勘 / 侧线的默认朱色（朱墨套印）；`line-probe` 给每个段落装 `note-par` 探针（可断夹注靠它量「本行剩余」，与 `core.typ` 的 `book` 一致） |
+| `guji-book` | `guji-book(paper: "a5", font-size: 12pt, chars-per-line: 20, lines: 8, line-pitch: 1.8, font: guji-fonts, lang: "zh", region: "TW", punctuation: "none", punct-fix: false, judou-color: auto, frame: "double", frame-stroke: 1pt, frame-inner-stroke: 0.4pt, frame-gap: 1.5pt, frame-pad: 0pt, rules: true, rule-stroke: 0.4pt, rule-color: black, jiehang: auto, banxin: true, banxin-side: "auto", banxin-width: 1.5, title: none, volume: none, juan: none, page-numbering: "一", page-offset: 0, xiangbi: true, xiangbi-width: 0.3, yuwei: "double", yuwei-height: 0.9em, upper-ratio: 0.26, middle-ratio: 0.58, title-size: 0.8em, small-size: 0.55em, shuer: none, shuer-side: "auto", shuer-size: 0.5em, margin: auto, line-probe: true, ink: black, zhu: guji-zhu-default, paper-color: white, body)` | 版框 / 界行 / 版心各型见上表；`punctuation`: `"none"` 白文、`"modern"` 保留现代标点、`"judou"` 转成句读号；`zhu` 是批注 / 圈点 / 句读 / 校勘 / 侧线的默认朱色（朱墨套印）；`line-probe` 给每个段落装 `note-par` 探针（可断夹注靠它量「本行剩余」，与 `core.typ` 的 `book` 一致）；`page-offset` 只改**版心显示的页码**（显示值 = 页码 − page-offset，≤0 不显示）——**不要**用 `counter(page).update()` 调页码：计数器一动，奇偶页的版心侧 / 订口侧就翻，版框和正文会错位（实测正文压到版心上） |
 | `guji-geometry` | `guji-geometry(size: 12pt, chars-per-line: 20, lines: 8, line-pitch: 1.8, banxin-width: 1.5, frame-pad: 0pt, frame-gap: 1.5pt, page: (148mm, 210mm), banxin: true, banxin-side: "auto")` → `(pw, ph, size, pitch, lead, w, h, bw, pad, gap, frame-w, frame-h, banxin, banxin-side, margin)` | 天头约占余幅六成（`top = rest-v × 0.62`），版框水平居中、书口侧让出版心 |
 | `guji-frame-now` | `guji-frame-now(g, margin: auto, banxin: auto, banxin-side: auto)` → `(odd, ml, mr, side, n, xr, xl, bw, fx0, fx1, fy0, fy1, text-right, text-left, text-top, text-bottom)`；**只能在 `context` 里调用** | 右綴じ：奇数页订口在右、书口在左，版心在书口侧 |
 | `guji-page-bg` | `guji-page-bg(g, margin: none, frame: "double", …)` | 画在页面背景（横排坐标系，原点 = 页面左上角） |
@@ -93,8 +93,9 @@ box(width:, height: 1em, baseline: 50%, place(top + left, dx:, dy:, …))
 | 函数 | 签名与默认值 | 依据 |
 |---|---|---|
 | `guji-cell` | `guji-cell(width: 0pt, dx: 0pt, dy: 0pt, body)` | 行内盒底座（1em 厚、`baseline: 50%`） |
+| `guji-heading` | `guji-heading(body, size: 1.3em, indent: 0, fill: auto)` | 卷端题名 / 章节标题，**行内**（不换列、列距不变）：逐字装进 1em 厚的盒子，字形只向两侧行间各溢出 (size−1em)/2。直接写 `text(size: 1.3em, …)` 时字形是左齐溢出、全挤到右边压进版心（实测字面框比 1em 宽 0.3em）。行内返回，所以「标题后紧跟的夹注」可以直接接在标题下面同一列 |
 | `guji-jiazhu` | `guji-jiazhu(right, ..rest)`；`size: 0.5em`、`fill: black`、`bracket: true`（`true` / `false` / `none` / `"open"` / `"close"` / `(open:, close:)`）、`breakable: false` | 夹注：两小列齐头并排、括弧 2 倍注文字号；传统双行夹注**不带括号**（严耕望《治史经验谈》：括号是后来排印加的）。`breakable: true` 时转调 `core.typ` 的 `inline-note(..., row-align: "start", breakable: true)`：放不下时第一段（带开括弧）排在本列末尾，其余从下一列列首接着排 |
-| `guji-jiazhu-xu` | `guji-jiazhu-xu(body, rows: 16, size: 0.5em, bracket: true, fill: black)` | 跨列续注：把长注按 `2 × rows` 字切段，每段是一个**内部平衡**的双行小注块（右小列 = 前一半、左小列 = 后一半），段间强制换列；一段放不下时内核把整段挪到下一列（不需要 introspection，长文档也稳定）。`rows: 16` = 32 字 = 8 格。读法是「右列自上而下、再左列」，所以段必须内部平衡，不能让内核在行间断 |
+| `guji-jiazhu-xu` | `guji-jiazhu-xu(body, rows: auto, cells: auto, first-cells: auto, size: 0.5em, bracket: true, fill: black)` | 跨列续注：把长注切成**内部平衡**的双行小注块（右小列 = 前一半、左小列 = 后一半）。读法是「右列自上而下、再左列」，所以段必须内部平衡，不能让内核在行间断。**`cells` / `first-cells` 是按格子切**：`first-cells` = 本列剩余几格（第一段），`cells` = 之后每段几格（一般 = 每列格数）；排满一列就自然落到下一列列首，段间**不插 `linebreak`**（插了会在排满的列后多空一列）。旧接口 `rows`（每段 `rows` 行 = `2×rows` 字 = `rows/2` 格）保留，但不知道本列剩余格数，只能强制换列、会留白 |
 | `guji-judou-mark` | `guji-judou-mark(kind: "circle", size: 0.32em, color: auto, stroke: 0.045em)` | 句读号：落在上一字右下（沿行上 0.15em、右格线内 0.20em），零宽 |
 | `guji-judou` | `guji-judou(body, color: auto, size: 0.32em, drop: true)` | 句读模式（可当 show 规则）：句＝小圈、读＝小点。`guji-book(punctuation: "judou")` 会把它同时装到**夹注**里（夹注在 `context` 里排，外层 show 规则够不到，所以 `guji-jiazhu` 读 `guji-punct-mode` / `guji-punct-judou` 自己再转一次） |
 | `guji-quandian` | `guji-quandian(body, kind: "ju", color: auto, size: 0.32em, stroke: 0.045em)`；`kind`: `"ju"` 句圈 ○ / `"dou"` 读点 、 / `"zhu"` 朱笔圈点（强制朱色）/ `"zhuozhong"` 着重圈 ◎（逐字排在字右侧行间） | 元明刻本「句读符号…均加于正文右侧」；清人归有光朱、黄、黑、青四色圈点 |
@@ -185,9 +186,16 @@ box(width:, height: 1em, baseline: 50%, place(top + left, dx:, dy:, …))
 ## 已知局限
 
 - **夹注是不可断的行内盒**：一列排不下时整体移到下一列，行末留白。要跨列续排用
-  `guji-jiazhu-xu`（按段切、段间强制换列，见函数表）或 `guji-jiazhu(breakable: true)`（自动拆，见下）。
+  `guji-jiazhu-xu(cells:, first-cells:)`：**调用方要按版面格子算「本列还剩几格」**（一段占
+  `c` 格 = 两小列各 `2c` 字 = `4c` 个原子），第一段用掉剩余格数、之后每段一整列，排满即换列。
+  不知道剩余格数时（例如正文是内核算的行断）也可以传旧接口 `rows:`，代价是段间强制换列、
+  列尾留白（`rows × 0.5` 格）。
   夹注的长度不是整数格（两小列各 n 字时长度 = `2 + ⌈n/2⌉ × 0.5` 格），夹注之后的正文会
   跟着偏移——这是刻本夹注的真实样子。
+- **页面的列距与字号无关**（实测 1.3em 标题、0.85em 章旨都不改变列位）：竖排的列厚由
+  `行送` 决定，大 / 小字号只影响字面框、不撑行。真正会把列撑歪的是**行内盒**：
+  盒子的厚度直接进列厚（`box(height: 2em)` 会让那一列变 2em 厚），所以标题 / 注文一律
+  逐字装进「厚 = 正文字号」的盒子（`title-inline` / `inline-note-line` / `guji-heading`）。
 - **`guji-jiazhu(breakable: true)` 的三个坑**（都实测过，改用 `guji-jiazhu-xu` 就没有）：
   - 括弧：`core.typ` 的 `inline-note` 默认把括弧当普通文本排，会被内核按「行首 / 行末约物」
     压成各半格（`inline-note(("一二三四", "甲乙丙"), row-align: "start")` 量得 3 格）；
@@ -226,5 +234,6 @@ box(width:, height: 1em, baseline: 50%, place(top + left, dx:, dy:, …))
 | `move` / `scale` / `rotate` / `skew` 是**块级**元素 | 写在行内会把后面的内容挤到下一列（实测 `あ。` 变成两列） | 包进 `box(width: measure(it).width, …)`，代价见上 |
 | `array.join()` 对空数组返回 `none` | 空切片 `.join()` 之后报 `type none has no method …` | 先判 `len() == 0` 返回 `[]`（`guji-atoms-join` 就是这么写的） |
 | 代码块会把所有 content 语句 **join** 起来 | 不是「只保留最后一个表达式的值」（那个说法是错的） | 直接写多个 content 语句即可；要显式拼也可以 `.join()` |
+| `rect` 的默认 `inset` **不是 0**（实测约 0.4em） | 用 `place(top + left, dx: pad, …)` 在 `rect` 里定位的内容会被整体推向右下——印文的四边留白从 34px 变成 54px / 15px（「印文不居中」） | 印面、牌记这类「绝对定位内容」的框一律写 `inset: 0pt` |
 | `content.fields()` 的形状 | 标记文本是 `text`、序列是 `children`、带样式的 `text(…)` 是 `child` + `styles` | 逐字处理时按这三种分别处理（`guji-atoms`） |
 | 逐字处理的 content 里可能带行内标记 | `guji-as-str` 返回 `none`，整条注退化成不可断 | 用 `guji-atoms` 按「字组」切，零宽附件并进前一组 |

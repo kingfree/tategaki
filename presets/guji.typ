@@ -55,6 +55,7 @@
   note-par,
   kinsoku-no-start,
   kinsoku-no-end,
+  title-inline,
 )
 
 // ───────────────────────── 颜色 ─────────────────────────
@@ -465,7 +466,9 @@
   }
   let groups = ()
   for a in flat {
-    let att = type(a) == content and a.fields().at("width", default: auto) == 0pt
+    // 零宽附件：显式 `width: 0pt` 的盒子（句读圈、着重号…）与 WORD JOINER
+    // （`judou` 用来禁止「字｜圈」之间断行，U+2060 自己单独成簇）。都不占字数。
+    let att = (type(a) == content and a.fields().at("width", default: auto) == 0pt) or (type(a) == str and a == "\u{2060}")
     if att and groups.len() > 0 {
       let g = groups.pop()
       g.push(a)
@@ -685,6 +688,7 @@
   title: none,
   volume: none,
   page-numbering: "一",
+  page-offset: 0,
   xiangbi: true,
   xiangbi-width: 0.3,
   yuwei: "double",
@@ -745,7 +749,19 @@
         h: f.fy1 - f.fy0,
         title: title,
         volume: volume,
-        page-number: counter(page).display(page-numbering),
+        page-number: {
+          // 正文页码可以从「一」起而不动 `counter(page)`：计数器一改，奇偶页的
+          // 版心侧 / 订口侧就跟着翻，版框和正文会错位（实测正文压到版心上）。
+          // 只改**显示**的数：显示值 = 页码 − page-offset，≤0 时不显示。
+          let p = counter(page).get().first()
+          if page-offset == 0 {
+            counter(page).display(page-numbering)
+          } else if p <= page-offset {
+            none
+          } else {
+            numbering(page-numbering, p - page-offset)
+          }
+        },
         xiangbi: xiangbi,
         xiangbi-width: xiangbi-width,
         yuwei: yuwei,
@@ -1000,7 +1016,7 @@
 }
 
 /// 跨列续注：把一条长夹注拆成**若干段**，每段是一个内部平衡的双行小注块（右小列 = 前一半、
-/// 左小列 = 后一半），段与段之间**强制换列**。
+/// 左小列 = 后一半）。
 ///
 /// **为什么不让内核在行与行之间断**：两小列的读法是「右列自上而下、再左列」，所以**每一段
 /// 必须内部平衡**。如果把注拆成一行一个盒、让内核在行间断，一段里右列是第 0、2、4… 个字、
@@ -1008,26 +1024,45 @@
 /// 「能是親樂各其而下矣如則賢利得所天平」）。所以段界由本函数定，段内交给 `guji-jiazhu`
 /// （它按 `split-2` 在最接近一半处拆两小列，带禁则）。
 ///
-/// **为什么不量「本列还剩几格」**（旧实现 `cells: auto`）：那要在上一轮排版里读
-/// `here().position()`，长文档里位置会来回跳、typst 报 `document did not converge`
-/// （实测 24 页的《大学章句》样张就卡在这里）。这里**不需要 introspection**：一段放不下时
-/// 内核自己把整段挪到下一列，长文档也稳定。代价是列尾会留白（最多一段的长度）。
+/// **列尾留白的根因**：旧实现每段固定 16 行（= 8 格），而一列有 20 格，于是每段只填满一列
+/// 的四成、下一段又从新一列**列首**开始——一列接一列空掉六成（实测《大學章句》p7：注每列
+/// 14 字、下面 26 格全空，而页上还写着「后面空的太多」）。段长必须等于**本列还能放几格**。
+///
+/// 这里不猜：`cells` / `first-cells` 由调用方按版面格子算好（`guji-book` 的
+/// `chars-per-line` 与本列已用格数），本函数只负责按格子切：
+///
+/// - `first-cells`：第一段最多占几格（= 本列剩余格数）。排满即到列底，后面的段从下一列
+///   列首接着排；`cells` 模式下**段间不再强制换列**（旧版的 `linebreak` 会在排满的列后
+///   多空出一列）。
+/// - `cells`：之后每段占几格，一般 = 每列格数（一整列）。
+///
+/// 一段占 `c` 格 = 两小列各 `2c` 字 = `4c` 个原子（1 格 = 1em = 2 行 = 4 个半角小字）。
+/// 末段不足时按实际字数排，排到哪算哪（正文接着往下排）。
 ///
 /// - `body`：整条注。字符串或**带行内标记的 content**（句读圈、着重号…）都可以：按
 ///   `guji-atoms` 的字组切，零宽附件（句读圈）不占字数、跟着前一个字走；带样式的
 ///   `text(…)` / `emph` 之类整体算一个字组、不会被拆开。
-/// - `rows`：每段多少行（1 行 = 两小列各一个字 = 0.5 格）。默认 16 行 = 32 字 = 8 格；
-///   整条注不超过一段时等同 `guji-jiazhu`。段越小断得越细、列尾留白越少，但注会被切碎；
-///   段越大越接近「整条注挪到下一列」。
+/// - `rows`：旧接口：每段 `rows` 行（1 行 = 2 字 = 0.5 格）。给 `rows` 时按老办法在段间
+///   强制换列（不知道本列剩余格数，只能整段挪走）。新代码用 `cells` / `first-cells`。
 /// - `size` / `bracket` / `fill`：同 `guji-jiazhu`。前括只在第一段、后括只在末段。
-#let guji-jiazhu-xu(body, rows: 16, size: 0.5em, bracket: true, fill: black) = {
+#let guji-jiazhu-xu(
+  body,
+  rows: auto,
+  cells: auto,
+  first-cells: auto,
+  size: 0.5em,
+  bracket: true,
+  fill: black,
+) = {
   let at = guji-atoms(body)
   if at.len() == 0 {
     return guji-jiazhu(body, size: size, fill: fill, bracket: bracket)
   }
   let open = bracket == true or bracket == "open" or (type(bracket) == dictionary and bracket.at("open", default: false))
   let close = bracket == true or bracket == "close" or (type(bracket) == dictionary and bracket.at("close", default: false))
-  let per = 2 * rows
+  // 一段占 cell 格 = 4 个原子（1 格 = 两小列各 2 字）。
+  let cap0 = if cells != auto { 4 * cells } else if rows != auto { 2 * rows } else { 32 }
+  let cap1 = if first-cells != auto { 4 * first-cells } else { cap0 }
   let atom-str(g) = {
     let a = g.first()
     if type(a) == str { a } else { "" }
@@ -1036,7 +1071,8 @@
   let bounds = ()
   let i = 0
   while i < at.len() {
-    let end = calc.min(i + per, at.len())
+    let cap = if bounds.len() == 0 { cap1 } else { cap0 }
+    let end = calc.min(i + cap, at.len())
     if end < at.len() and end - 1 > i {
       if kinsoku-no-start.contains(atom-str(at.at(end))) or kinsoku-no-end.contains(atom-str(at.at(end - 1))) {
         end = end - 1
@@ -1047,9 +1083,17 @@
   }
   let pieces = ()
   for (n, b) in bounds.enumerate() {
-    if n > 0 { pieces.push(linebreak()) }
+    let k = b.at(1) - b.at(0)
+    let half = int(calc.ceil(k / 2))
+    // 显式给两小列：右列 = 前一半，左列 = 后一半（guji-jiazhu 收到第二参数就不再自动拆）。
+    let right = guji-atoms-join(at, a: b.at(0), b: b.at(0) + half)
+    let left = if k > half { guji-atoms-join(at, a: b.at(0) + half, b: b.at(1)) } else { none }
+    // `cells` 模式：段长按格子算好，排满即到列底，**不能**再插 `linebreak`（会在刚好排满的
+    // 列后面多出一列空白）。旧 `rows` 模式不知道本列剩余格数，只能强制换列。
+    if n > 0 and cells == auto { pieces.push(linebreak()) }
     pieces.push(guji-jiazhu(
-      guji-atoms-join(at, a: b.at(0), b: b.at(1)),
+      right,
+      left,
       size: size,
       fill: fill,
       bracket: (open: open and n == 0, close: close and n == bounds.len() - 1),
@@ -1366,8 +1410,79 @@
   }
 }
 
-// ───────────────────────── 訓点（漢文訓讀） ─────────────────────────
+/// 行内文字（字号与正文不同时用）：**列厚固定、字形在列内居中**。
+///
+/// 竖排里一列的厚度由该列最高的行内元素决定。直接写 `text(size: 0.85em, …)` 会让那一列
+/// 只剩 0.85em 厚、后面的列整体左移 0.15em（实测：章旨后每一列都偏 2.7pt，界行对不上）；
+/// 写 `text(size: 1.3em, …)` 则是字面框左齐溢出、全挤向版心一侧。
+///
+/// 这里把字逐字装进厚度固定的盒子，字形在盒内居中：
+///
+/// - `size ≤ 正文字号 + 行间`（行间那半格两边本来是空的）→ 列厚仍是 1 格，字形左右对称
+///   地压进行间，列距完全不变；
+/// - 更大时 → 列厚扩成 **k 个整列**（`k = ⌈(size + lead) / (1em + lead)⌉`，
+///   厚度 = `k × 行送 − 行间`），所以列距仍是 `行送` 的整数倍，不会出现半格漂移。
+///
+/// - `body`：文字（`str` 或 content；content 取其中的文本）。
+/// - `size`：字号（相对正文），默认 1em。
+/// - `fill`：颜色，`auto` = 继承。
+#let guji-text(body, size: 1em, fill: auto) = context {
+  let g = guji-geom.get()
+  let em = text.size
+  let ink = if fill == auto { text.fill } else { fill }
+  let lead = if g == none { 0.6 * em } else { g.lead }
+  let pitch = em + lead
+  // em 是相对长度，不能直接和 pt 比/除；先 `to-absolute()` 再算。
+  let sz = size.to-absolute()
+  let k = if sz <= pitch {
+    1
+  } else {
+    int(calc.ceil((sz + lead) / pitch))
+  }
+  let thick = k * pitch - lead
+  let size = sz
+  let s = if type(body) == str {
+    body
+  } else {
+    none
+  }
+  let one(c) = box(
+    width: measure(text(size: size, c)).width,
+    height: thick,
+    baseline: 50%,
+    place(top + left, dx: 0pt, dy: (thick - size) / 2, text(size: size, fill: ink, c)),
+  )
+  if s != none {
+    // 纯字符串：逐字装盒，字形在每格里居中。
+    let cells = s.clusters().map(one)
+    if cells.len() == 0 { [] } else { cells.join() }
+  } else {
+    // 带行内标记的 content（句读圈…）：整段一个盒子，标记位置不动。
+    box(
+      width: measure(text(size: size, body)).width,
+      height: thick,
+      baseline: 50%,
+      place(top + left, dx: 0pt, dy: (thick - size) / 2, text(size: size, fill: ink, body)),
+    )
+  }
+}
 
+/// 卷端题名 / 章节标题（**行内**，不换列）：字号放大、字形向两侧行间对称溢出，
+/// 列厚（列距）由 `guji-text` 钉住。太长的标题请自己换列。
+///
+/// 返回的是行内内容，所以「标题后紧跟的夹注」可以直接接在标题下面同一列——古籍卷端
+/// 就是这样：大字书名 → 双行小注 → 經文在同一列接着排。
+///
+/// - `body`：标题文字。
+/// - `size`：字号（相对正文），默认 1.3em。
+/// - `indent`：抬头空格数（默认 0 = 顶格）。
+/// - `fill`：颜色，`auto` = 继承。
+#let guji-heading(body, size: 1.3em, indent: 0, fill: auto) = {
+  let t = guji-text(body, size: size, fill: fill)
+  if indent > 0 { guji-taitou(kind: "space", n: indent) + t } else { t }
+}
+
+// ───────────────────────── 訓点（漢文訓讀） ─────────────────────────
 /// 返り点的字面：按符号的通行写法处理方向。
 ///
 /// - `一二三`（笔画数）：横画，页面上正立（不走 `vert`，否则会变成竖线）；
@@ -1672,13 +1787,16 @@
   }
   // 空数组 `.join()` 会得到 `none`（typst 的坑），这里显式退回空内容。
   let marks = if cells.len() == 0 { [] } else { cells.join() }
+  // `inset: 0pt` 是**必须**的：`rect` 的默认 inset 不是 0（实测 ≈ 0.4em），
+  // 格子用 `place(top + left, dx: pad, …)` 定位，会被默认 inset 整体推向右下，
+  // 印文看起来就不居中了（白文印尤其明显：四边留白从 34px 变成 54px / 15px）。
   let face = box(
     width: fw,
     height: fh,
     if k == "baiwen" {
-      rect(width: fw, height: fh, fill: seal-color, stroke: none, marks)
+      rect(width: fw, height: fh, inset: 0pt, fill: seal-color, stroke: none, marks)
     } else {
-      rect(width: fw, height: fh, fill: none, stroke: calc.min(fw, fh) * 0.045 + seal-color, marks)
+      rect(width: fw, height: fh, inset: 0pt, fill: none, stroke: calc.min(fw, fh) * 0.045 + seal-color, marks)
     },
   )
   if inline {
@@ -1923,6 +2041,7 @@
   volume: none,
   juan: none,
   page-numbering: "一",
+  page-offset: 0,
   xiangbi: true,
   xiangbi-width: 0.3,
   yuwei: "double",
@@ -2031,6 +2150,7 @@
       title: title,
       volume: vol,
       page-numbering: page-numbering,
+      page-offset: page-offset,
       xiangbi: xb,
       xiangbi-width: xbw,
       yuwei: yuwei,
