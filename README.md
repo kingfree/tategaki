@@ -50,13 +50,12 @@ core.typ           与语言无关的原语：book / tate / tcy / tcy-rule / rub
                    as-note / split-heading / title-text / in-heading
 marks.typ          标记件：宫格**九宫定位**（cell-mark / gong）、专名号（xian-mark，可断开、带颜色）、
                    圈号（quan-mark / circle-rule）、书名号替换（shuming-rule）、
-                   引文缩进（quote-block）、标题规则（heading-rule）、缺字矢量回退（glyph-fallback，
-                   字形在 `glyphs/`）
+                   引文缩进（quote-block）、标题规则（heading-rule）、缺字矢量回退机制
+                   （glyph-fallback，字符 → SVG 的映射由实例提供，宏包不带字形数据）
 toc.typ            目录：内核 `outline` 的薄封装（条目标题取 `title-text` + 引导点 + 页码）；
                    分栏交给内核 `outline(columns:, columns-axis:)`，竖排默认**上下两栏**
 source.typ         源文档约定：source-marks / load-source（**不解析、不分类**，直接把源文件求值成内容）
 generic.typ        通用入口 `tategaki`：把任意横排文章直接改竖排（默认按日语排版规定）
-glyphs/            缺字矢量字形：一个字形一个 SVG（`U+EEB9.svg` 这样的码位名）+ registry.typ
 presets/ja.typ     日文（JLReq）：ja-book、ja-ruby-*、ja-ruby-text、ja-warichu、ja-bouten、
                    ja-bousen、ja-heading（行取り）、ja-bochu（行間注）、ja-super/sub、ja-figure
 presets/tw.typ     港台繁体（CLReq）：tw-book、tw-punct-shift、tw-xian、tw-shuming、

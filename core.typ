@@ -150,21 +150,22 @@
 /// 内部：把 `str` 或**纯文字**内容块换成 `str`（逐字簇处理前用）。
 #let plain-str(body) = if type(body) == str { body } else { body.text }
 
-#import "glyphs/registry.typ": glyph-registry
-
 /// 内部：把单个字符转成安全的正则（转义元字符）。
 #let regex-quote(c) = {
   let special = "\\.+*?()[]{}^$|"
   if special.contains(c) { "\\" + c } else { c }
 }
 
-/// 缺字矢量回退：把注册表里的字符换成**矢量字形**（SVG），不再显示字体的 `.notdef`（☒）。
+/// 缺字矢量回退：把**登记了映射**的字符换成矢量字形（SVG），不再显示字体的 `.notdef`（☒）。
 ///
-/// - `registry`：字典，键是**字符**，值是 SVG 源码字符串（默认取 `glyphs/registry.typ`）。
+/// 宏包只提供机制，**不携带任何字形数据**：字符 → SVG 源码的映射由使用方（实例）自己给。
+///
+/// - `registry`：字典，键是**字符**，值是 SVG 源码字符串。默认空字典 = 什么都不做，
+///   缺字照旧由内核渲染成字体的 `.notdef`（☒ 框）并给出 warning。
 ///
 /// 竖排里的方向：实测行内 `image` 会被内核转 −90°、`upright()` 会转 180°，
 /// 只有 `rotate(90deg, reflow: true, …)` 净旋转 0°，所以这里用它保证字形正立。
-#let glyph-fallback(registry: glyph-registry, body) = {
+#let glyph-fallback(registry: (:), body) = {
   let keys = registry.keys()
   if keys.len() == 0 {
     return body
@@ -351,8 +352,6 @@
     first-line-indent: (amount: 1em, all: true),
     spacing: g.lead,
   )
-  // 缺字矢量回退（私用区异体字）
-  show: glyph-fallback.with(registry: glyph-registry)
   body
 }
 
@@ -895,21 +894,29 @@
 /// - `bracket-box`：括弧是否放进固定宽度的盒子。默认 `false`（括弧当普通文本，行首 / 行末会被
 ///   内核按 JLReq 3.1.5 / JIS 压成半格：天付き / ベタ組）；`true` 时始终占整格（古籍夹注）。
 /// - `breakable`：放不下时是否按 JLReq 3.4.3 拆到下一行 / 下一页（见下）。
+/// - `units`：带行内标记（专名号 / 句读圈…）的注按**字组**切：每个元素是一个不可拆的
+///   字组（`str` 或 `content`），标记跟着它所属的字走。
+/// - `cell-chars`：`breakable` 时**每格每小列**放几个字（默认 2，即 1 格 = 两小列各 2 字
+///   = 4 个原子）。刻本夹注就是这个比例。
 ///
-/// **断行算法（`breakable: true`）**——递归切段，每段一个盒子、段间强制换行：
+/// **断行算法（`breakable: true`）**——切格，然后让行分割器自己断：
 ///
-/// 1. `layout(size => …)` 在段落里拿到的 `size.width` 就是**从当前位置到行尾还剩多少**
-///    （实测：行中给剩余、行首给整行），不需要任何探针或 `query`。
-/// 2. 本行放得下 → 一个盒子。
-/// 3. 放不下 → 按 `size.width` 切出本行的一段（带开括弧），`linebreak()` 之后把剩下的
-///    交给下一层 `layout`——那时 `size.width` 已经是整行行长，末段带闭括弧。
-///    跨页由流式布局自然处理（下一行在下一页），不需要额外机制。
-/// 4. 本行连一列都放不下 → 先 `linebreak()`，再从行首重排。
+/// 1. 把注按 `cell-chars` 切成若干**格**：每格是一个**不可断**的 `box`，厚度 = 两个小列
+///    （各 `size`），格内两小列用 `split-2`（纯文本）或 `split-units`（字组）对半拆，
+///    两小列成对居中于列轴。开括弧装进第一格、闭括弧装进末格，括弧不会和注分家。
+/// 2. 格与格之间**不加任何粘连**（不插 `linebreak()`、不插 `h()`）：内核在相邻行内盒之间
+///    给断行机会，断在哪一格完全由**行分割器**决定——前面有字且本列还有空间时紧跟前一个字
+///    排在同一列；本列放不下时排满本列再换列，跨页由流式布局自然处理。
+/// 3. 格界做禁则：下一格首字是「行首禁则」字符就并回上一格；上一格末字是「行末禁则」
+///    字符就让给下一格（`no-start` / `no-end`）。
 ///
-/// 单轮排版即可收敛（不再依赖 introspection 迭代），所以同一段里可断夹注的个数不受限。
+/// **不用 `layout()`**：它是块级元素（`LayoutElem` → `BlockElem::multi_layouter`），在 realization
+/// 里会打断段落，竖排下「块」就是新的一列——用 `layout()` 量「本列剩余」的写法必然让夹注
+/// 另起一列（实测行中 / 行首 / 嵌套 / 标题 / `box` 内 `size.width` 都是整行行长）。
+/// 切格实现不需要知道「本列还剩多少」，所以注前面只要没有显式分段（两个回车），
+/// 就绝不会自己换列。
 ///
-/// 局限：`breakable` 只对 `str` / `(str, str)` 生效；段的切点不做禁则调整（只按字数切），
-/// 行内两行小字的切点才走 `split-2` 的禁则。
+/// 局限：`breakable` 只对 `str` / `(str, str)` / `units` 生效。
 #let inline-note(
   body,
   size: 0.5em,
@@ -924,6 +931,7 @@
   open: true,
   close: true,
   units: none,
+  cell-chars: 2,
 ) = {
   // 内部：把两行小字装成一个**不可断**的盒。
   //
@@ -999,60 +1007,68 @@
   }
 
   // 情况 0：不可断 / 没有切分单位 → 一个盒子。
-  if not breakable or items == none {
+  if not breakable or items == none or items.len() == 0 {
     note-box(rows.at(0), rows.at(1))
   } else {
-    // `measure` 要在 context 里调用。
-    context {
-    let cw = measure(text(size: size)[字]).width // 一列（一个注音字）的宽度
-    let ow = if bracket == none or not open {
-      0pt
-    } else {
-      measure(text(size: bracket-scale * size, bracket.at(0))).width
-    }
-    let cwid = if bracket == none or not close {
-      0pt
-    } else {
-      measure(text(size: bracket-scale * size, bracket.at(1))).width
-    }
-    // 可断：递归切段。每层 `layout(size => …)` 拿到的 `size.width` 就是**从当前位置到行尾
-    // 还剩多少**（实测：行中给剩余、行首给整行），所以切出本行放得下的一段，剩下的换行后
-    // 交给下一层——那时 `size.width` 已经是整行行长。
-    //
-    let seg(rest, first: true, depth: 0) = layout(size => {
-      let total = rest.len()
-      if total == 0 { return [] }
-      // 兜底：行太短（连一列都放不下）时不要无限换行。
-      if depth > 8 {
-        let pair = if units != none {
-          split-units(rest)
+    // 禁则查表（默认表用模块级预算好的字典；自定义表现算一次）。
+    let ns = if no-start == kinsoku-no-start { kinsoku-no-start-set } else { char-set(no-start) }
+    let ne = if no-end == kinsoku-no-end { kinsoku-no-end-set } else { char-set(no-end) }
+    // 取一个字组的**首字**（字组是 `str`，或带行内标记的 `content`）：禁则只看首字；
+    // 取不到文字（纯标记 / 零宽附件）就不参与禁则。
+    let head-str(a) = {
+      if type(a) == str {
+        a.clusters().at(0, default: "")
+      } else if type(a) == content {
+        if a.has("text") {
+          a.text.clusters().at(0, default: "")
+        } else if a.has("children") {
+          let r = ""
+          for ch in a.children { if r == "" { r = head-str(ch) } }
+          r
+        } else if a.has("child") {
+          head-str(a.child)
         } else {
-          split-2(rest.join(), no-start: no-start, no-end: no-end)
+          ""
         }
-        return note-box(..pair, o: first and open, c: close)
-      }
-      let o = if first { ow } else { 0pt }
-      // 每段都预留闭括弧的位置，这样末段一定放得下。
-      let cols = int(calc.floor((size.width - o - cwid) / cw))
-      if cols < 1 {
-        linebreak(justify: true) + seg(rest, first: false, depth: depth + 1)
       } else {
-        let take = int(calc.min(2 * cols, total))
-        let last = take == total
-        let chunk = rest.slice(0, take)
-        let pair = if units != none {
-          split-units(chunk)
-        } else {
-          split-2(chunk.join(), no-start: no-start, no-end: no-end)
-        }
-        note-box(..pair, o: first and open, c: last and close)
-        if last { [] } else {
-          linebreak(justify: true) + seg(rest.slice(take), first: false, depth: depth + 1)
+        ""
+      }
+    }
+    // 切格：每格 `2 * cell-chars` 个原子（两小列各 `cell-chars` 字）。
+    // 格界禁则：下一格首字是行首禁则 → 并回本格；本格末字是行末禁则 → 让给下一格。
+    let cap = 2 * cell-chars
+    let n = items.len()
+    let cells = ()
+    let i = 0
+    while i < n {
+      let end = calc.min(i + cap, n)
+      if end < n {
+        if ns.at(head-str(items.at(end)), default: false) {
+          end = end + 1
+        } else if ne.at(head-str(items.at(end - 1)), default: false) and end - 1 > i {
+          end = end - 1
         }
       }
-    })
-    seg(items)
+      cells.push((i, end))
+      i = end
     }
+    // 每格一个不可断的盒子；格间**不加粘连**，由行分割器决定断在哪一格。
+    let out = ()
+    for (k, b) in cells.enumerate() {
+      let chunk = items.slice(b.at(0), b.at(1))
+      let pair = if units != none {
+        split-units(chunk)
+      } else {
+        split-2(chunk.join(), no-start: no-start, no-end: no-end)
+      }
+      out.push(note-box(
+        pair.at(0),
+        pair.at(1),
+        o: k == 0 and open,
+        c: k == cells.len() - 1 and close,
+      ))
+    }
+    out.join()
   }
 }
 

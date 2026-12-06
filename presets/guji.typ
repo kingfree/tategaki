@@ -48,7 +48,7 @@
 // `inline-note`（可断夹注）。
 #import "../marks.typ": as-note, circle-rule, gong, quote-block, shuming-rule, xian-mark
 #import "../source.typ": source-marks
-#import "../core.typ": inline-note, in-heading, split-heading, glyph-fallback, glyph-registry
+#import "../core.typ": inline-note, in-heading, split-heading
 #import "../core.typ": (
   papers,
   split-2,
@@ -913,10 +913,11 @@
 /// - `breakable`：默认 `false`——夹注是一个**不可断**的行内盒：一列排不下时会整体移到
 ///   下一列，行末留白（需要「跨列续注」用 `guji-jiazhu-xu` 显式拆成两块）。
 ///   `true` 时转调 `core.typ` 的 `inline-note(..., row-align: "start", breakable: true)`：
-///   放不下时第一段（带开括弧）排在本列末尾、其余各段从下一列列首接着排，跨页由流式
-///   布局自然处理。**只对 `str` / `(str, str)` 生效**（带格式的 content 退化成不可断）。
-///   可断切段用 `layout()` 直接量「本行剩余」，不需要探针、不需要全文档 `query`、
-///   也不需要多轮 introspection 收敛，所以同一段里可断夹注的个数不再受限。
+///   注被切成若干**格**（每格一个不可断的盒、两小列各 2 字），格间不加粘连，由行分割器
+///   决定断在哪一格——前面有字且本列还有空间时紧跟前一个字排在本列；本列放不下时排满
+///   本列再换列，跨页由流式布局自然处理。**只对 `str` / `(str, str)` 生效**（带格式的
+///   content 退化成不可断）。不用 `layout()`（块级元素，会让注另起一列），所以注前面
+///   没有显式分段（两个回车）就不会自己换列。
 ///
 /// 夹注的长度不是整数格（两小列各 n 字时长度 = 2 + ⌈n/2⌉ × 0.5 格），夹注之后的正文会
 /// 跟着偏移——这是刻本夹注的真实样子。
@@ -2244,8 +2245,6 @@
   show heading: it => guji-heading-rule(it, base: font-size)
   show: shuming-rule.with(enable: true, color: zhu)
   show: circle-rule.with(color: zhu)
-  // 缺字矢量回退（私用区异体字）
-  show: glyph-fallback.with(registry: glyph-registry)
 
   // 标点模式。`show` 规则只作用于**同一个块内**后续的内容：装在 `if` 块里（块内没有后续
   // 内容）不会外泄——旧实现就是这样写的，三个模式全都没生效。所以 `body` 要放在各自的块里。
@@ -2270,7 +2269,8 @@
 ///
 /// - `note-size`：夹注字号（两小列各占半格）。
 /// - `note-bracket`：夹注首尾括弧；刻本默认不加。
-/// - 夹注两小列**居中**（`row-align: "center"`），放不下时按 `layout()` 切到下一列。
+/// - 夹注两小列**居中**（`row-align: "center"`）；放不下时由**行分割器**在格与格之间断
+///   （`inline-note` 切格、格间不加粘连），所以注前面没有显式分段就不会自己换列。
 /// - `xian-color`：专名号颜色，默认与句读同色（朱）。
 #let guji-marks(
   note-size: 0.5em,
@@ -2279,8 +2279,8 @@
   xian-color: guji-zhu-default,
 ) = source-marks(
   note: (b) => as-note({
-    // 纯文字注：两小列**居中**、放不下时按 `layout()` 切到下一列；
-    // 带行内标记（专名号等）的注：按字组切成两小列，整块不拆。
+    // 纯文字注：两小列**居中**；放不下时由行分割器在格与格之间断（不另起一列）。
+    // 带行内标记（专名号等）的注：按字组切格，标记跟着它所属的字走。
     let s = if type(b) == str {
       b
     } else if type(b) == content and b.has("text") {
