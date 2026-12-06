@@ -43,7 +43,7 @@
 ## 结构
 
 ```
-lib.typ            入口：导出 core / marks / toc / source、五个预设与 generic.typ
+lib.typ            入口：导出 core / marks / toc / source、四个竖排预设与 generic.typ
 core.typ           与语言无关的原语：book / tate / tcy / tcy-rule / ruby / side-note /
                    inline-note（可断，可按字组切）/ emphasis-mark / marginal / punct-shift /
                    upright / upright-image / side-line / cover / current-heading /
@@ -62,7 +62,6 @@ presets/tw.typ     港台繁体（CLReq）：tw-book、tw-punct-shift、tw-xian�
                    tw-siming、tw-zhuozhong、tw-quandian、tw-bopomofo、tw-heading、tw-latin-gap
 presets/zh.typ     中华书局式（繁体竖排）：zh-book、zh-heading、zh-note / zh-note-line / zh-note-xu、
                    zh-indent、zh-zhi、zh-shuming、zh-xian
-presets/heng.typ   大陆横排（GB/T 15834）：heng-book、heng-marks（集注作脚注、引文整段缩进）
 presets/guji.typ   古籍：guji-book（版框 / 版心 / 界行各型）、guji-jiazhu、guji-judou、
                    guji-quandian、guji-meipi、guji-pangpi、guji-jiaochou*、guji-taitou、
                    guji-kaeri / guji-okuri、guji-shuer、guji-paiji、guji-tiqian、guji-seal(-at)

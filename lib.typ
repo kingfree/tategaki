@@ -32,5 +32,4 @@
 #import "presets/tw.typ": *
 #import "presets/guji.typ": *
 #import "presets/zh.typ": *
-#import "presets/heng.typ": *
 #import "generic.typ": *
