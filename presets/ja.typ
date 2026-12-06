@@ -23,11 +23,12 @@
 //! 明治#tcy[38]年、#ja-ruby-group("吾輩", "わがはい")は猫である。
 //! ```
 
-#import "../core.typ": book, tcy, tcy-rule, tcy-off, side-note, inline-note, emphasis-mark, marginal, papers, side-line, upright, upright-image
+#import "../core.typ": book, tcy, tcy-rule, tcy-off, side-note, inline-note, inline-note-line, emphasis-mark, marginal, marginal-v, papers, side-line, upright, upright-image, layout-geom, number-fmt, page-fore
+#import "../marks.typ": as-note, heading-rule, quote-block, shuming-rule, xian-mark
+#import "../source.typ": source-marks
 
-// `numbering` 是 typst 内建函数，但 `ja-book` 的参数也叫 `numbering`（字符串）会遮住它，
-// 所以在文件作用域先存一份别名（`zh-book` 同理）。
-#let number-fmt = numbering
+// `numbering` 是 typst 内建函数，但 `ja-book` 的参数也叫 `numbering`（字符串）会遮住它；
+// 别名 `number-fmt` 由 `core.typ` 统一提供，预设不再各存一份。
 
 // ─────────────────────────────────────────────────────────────────────────────
 // ルビ
@@ -601,8 +602,6 @@
 ///   JLReq 3.4.2：割注也会向行间等量突出）。
 /// - 右綴じ・奇数页在左：JLReq 2.2.3（縦組は右綴じ）与 2.6.2 注
 ///   （縦組の見開きでは右ページが偶数ページ、左ページが奇数ページ）。
-/// - `header-gap: auto`（= 1 × `font-size`）：JLReq 2.6.1 a（柱・ノンブルと基本版面との
-///   上下方向の最低の空き量は基本版面の文字サイズの全角アキ）。
 /// - `header-side: "outer"` / `number-side: "outer"`：JLReq 2.6.1（天・小口寄りに柱）。
 /// - `tcy: true`、`tcy-digits: 2`：JLReq 3.2.5（短い数字列は縦中横）。
 ///
@@ -618,8 +617,6 @@
 /// - `header-indent` / `number-indent`：从版心边缘向内缩进（JLReq 2.6.1 b：0 或 1em）。
 /// - `header-side` / `number-side`：柱 / ノンブル放哪一侧：`"outer"`（默认，小口寄り）/
 ///   `"inner"`（ノド寄り）/ `"left"` / `"right"`。
-/// - `header-gap` / `number-gap`：与版面的最小间距；`auto` = 1 × `font-size`。
-///   给了长度就按绝对值用（注意写 `1em` 会按调用处的字号解析）。
 /// - `numbering`：ノンブル的编号格式（`"1"`、`"一"`、`"i"`、`"I"`、`"a"`、`"A"`；
 ///   typst 支持漢数字 `"一"`）。全角数字 `"１"` 不支持。
 /// - `number: true`：是否排ノンブル。
@@ -639,78 +636,63 @@
   header-mode: "both",
   header-side: "outer",
   header-indent: 0pt,
-  header-gap: auto,
   number: true,
   numbering: "1",
   page-offset: 0,
   number-side: "outer",
   number-indent: 0pt,
-  number-gap: auto,
   font: none,
   tcy: true,
   tcy-digits: 2,
+  // 标题（`= ` 卷题 / 序题、`== ` 篇题）；文库本用黑体
+  heading-size: 1.4em,
+  heading-sub-size: 1.2em,
+  heading-weight: "regular",
+  heading-font: ("MS Gothic", "Noto Sans CJK JP", "Meiryo"),
+  heading-after: 1em,
+  // 书名号：日文体例保留《…》
+  shuming: false,
+  shuming-color: auto,
   body,
 ) = {
-  // book 的 auto 页边距公式（与 core 的 book 一致），只为算 header-ascent 的补偿
-  let (pw, ph) = papers.at(paper)
-  let line-length = chars-per-line * font-size
-  let block-extent = lines * line-pitch * font-size - (line-pitch - 1) * font-size
-  let m = if margin == auto {
-    let rest-v = ph * 1mm - line-length
-    let rest-h = pw * 1mm - block-extent
-    (top: rest-v * 0.48, bottom: rest-v * 0.52, inside: rest-h * 0.53, outside: rest-h * 0.47)
-  } else {
-    margin
-  }
-  // typst 的 header-ascent / footer-descent 默认是页边距的 30%；
-  // 不足 1em 时在内容里补足（JLReq 2.6.1 a）
-  let gap-of = g => if g == auto { font-size } else { g }
-  let head-extra = calc.max(0pt, gap-of(header-gap) - 0.3 * m.top)
-  let foot-extra = calc.max(0pt, gap-of(number-gap) - 0.3 * m.bottom)
+  let g = layout-geom(
+    paper: paper,
+    font-size: font-size,
+    chars-per-line: chars-per-line,
+    lines: lines,
+    line-pitch: line-pitch,
+    margin: margin,
+  )
 
   // 柱 / ノンブル是横排的页边内容，但 `tcy-rule` 是全局 show rule，会把其中的 2 位数字
   // （例如「第12章」的 12、两位数的页码）转成縦中横——在横排里就是躺倒 90°。
   // 所以在页边内容里先把 `tcy-off` 置真，规则读到就原样返回。
   // 注意：这只挡自动縦中横；用户自己的 show rule（例如给正文加ルビ）仍会命中页边内容，
   // 需要在正文里用作用域块把 show rule 收起来。
-  let head-content = if header == none {
-    none
-  } else {
-    let odd-head = if header != auto { header } else if header-odd == auto { title } else { header-odd }
-    let even-head = if header != auto { header } else if header-even == auto { title } else { header-even }
-    context {
-      tcy-off.update(true)
-      marginal(
-        odd: odd-head,
-        even: even-head,
-        side: header-side,
-        indent: header-indent,
-        gap: head-extra,
-        v: bottom,
-        size: 0.8 * font-size,
-        only: if header-mode == "odd" { "odd" } else { none },
-      )
-    }
-  }
-  let foot-content = if not number {
-    none
-  } else {
-    context {
-      tcy-off.update(true)
-      marginal(
-        content: if page-offset == 0 {
-          counter(page).display(numbering)
-        } else {
-          number-fmt(numbering, counter(page).get().first() - page-offset)
-        },
-        side: number-side,
-        indent: number-indent,
-        gap: foot-extra,
-        v: top,
-        size: 0.8 * font-size,
-      )
-    }
-  }
+  // 柱 / ノンブル畫在**頁面前景**裡（豎排）。不能用 typst 的 header / footer：
+  // 內核只轉置正文流，頁眉區仍按頁面座標橫排，柱會被攤開在整頁寬上、
+  // 兩位數的ノンブル也會橫著排（實測）。
+  // 柱 / ノンブル走 core 的 `page-fore`（`marginal-v` 引擎）；`marginal-v` 内部会把
+  // `tcy-off` 置真，所以 `tcy-rule` 不会把页边的 2 位数字（例如「第12章」的 12）
+  // 转成縦中横。用户自己的 show rule（例如给正文加ルビ）仍会命中页边内容，
+  // 需要在正文里用作用域块把 show rule 收起来。
+  let fore = page-fore(
+    g,
+    title: title,
+    header: header,
+    header-odd: header-odd,
+    header-even: header-even,
+    header-mode: header-mode,
+    header-side: header-side,
+    header-indent: header-indent,
+    header-size: 0.8 * font-size,
+    number: number,
+    numbering: numbering,
+    number-side: number-side,
+    number-indent: number-indent,
+    number-size: 0.8 * font-size,
+    page-offset: page-offset,
+  )
 
   show: book.with(
     preset: "ja",
@@ -720,10 +702,21 @@
     lines: lines,
     line-pitch: line-pitch,
     margin: margin,
-    header: head-content,
-    footer: foot-content,
+    header: none,
+    footer: none,
+    foreground: fore,
   )
   show: tcy-rule.with(enable: tcy, digits: tcy-digits)
+  show heading: it => heading-rule(
+    it,
+    base: font-size,
+    size: heading-size,
+    sub-size: heading-sub-size,
+    weight: heading-weight,
+    font: heading-font,
+    after: heading-after,
+  )
+  show: shuming-rule.with(enable: shuming, color: shuming-color)
   // `set` 规则只作用于**同一个块内**后续的内容：装在 `if` 块里（块内没有后续内容）不会外泄，
   // 所以 `body` 要放在各自的块里。
   if font != none {
@@ -733,3 +726,20 @@
     body
   }
 }
+
+// ───────────────────────── 源文档标记 ─────────────────────────
+
+/// 源文档标记：`#zhu` / `#yin` / `#u` 的实现。
+///
+/// - `note-size`：割注字号（JLReq 3.4.2 的 1/2 偏小，文库本实际约 0.7）。
+/// - `note-bracket`：割注首尾的括弧；`none` 不加（文库本不加）。
+#let ja-marks(
+  note-size: 0.7em,
+  note-bracket: none,
+  quote-cells: 3,
+  xian-color: auto,
+) = source-marks(
+  note: (b) => as-note(inline-note-line(b, size: note-size, bracket: note-bracket)),
+  quote: (b) => quote-block(b, cells: quote-cells),
+  xian: (b) => xian-mark(b, side: "right", color: xian-color),
+)

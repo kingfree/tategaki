@@ -48,6 +48,64 @@
   ),
 )
 
+/// `numbering` 的别名。预设的 `*-book` 有一个叫 `numbering` 的参数（页码格式字符串），
+/// 会把内建的 `numbering` 函数遮住；需要调用内建函数时用这个别名。
+/// 统一定义在这里，预设不要再各自写一份。
+#let number-fmt = numbering
+
+/// 版心几何：页面尺寸、页边距、行长、版心幅、行间。
+///
+/// **唯一的几何来源**——`book` 与四个预设的 `*-book` / `*-geometry` 都从这里取，
+/// 不要再各自复制页边距公式（原先 `core.book` / `zh-geometry` / `zh-book` / `tw-book` /
+/// `ja-book` 各写了一份）。
+///
+/// - `paper`：`papers` 的键。
+/// - `font-size`：字号（1zw）。
+/// - `chars-per-line` / `lines`：字詰め / 行数（`margin: auto` 时用来反推版心）。
+/// - `line-pitch`：行送，单位 zw（1.7 即 1.7 倍字号）。
+/// - `margin`：`auto` 或 `(top:, bottom:, inside:, outside:)`；`inside` 是ノド（订口）。
+///
+/// 返回 `(pw, ph, m, size, lead, pitch, line-length, block-extent, chars-per-line, lines)`。
+/// 余幅被夹到 0 以上：字格大于纸张时页边距不会变成负数（负页边距会让版心溢出页面）。
+#let layout-geom(
+  paper: "a5",
+  font-size: 10pt,
+  chars-per-line: 44,
+  lines: 18,
+  line-pitch: 1.7,
+  margin: auto,
+) = {
+  let (pw, ph) = papers.at(paper)
+  let size = font-size
+  let lead = line-pitch * size - size
+  let line-length = chars-per-line * size
+  let block-extent = lines * line-pitch * size - (line-pitch - 1) * size
+  let m = if margin == auto {
+    let rest-v = calc.max(0pt, ph * 1mm - line-length)
+    let rest-h = calc.max(0pt, pw * 1mm - block-extent)
+    (
+      top: rest-v * 0.48,
+      bottom: rest-v * 0.52,
+      inside: rest-h * 0.53,
+      outside: rest-h * 0.47,
+    )
+  } else {
+    margin
+  }
+  (
+    pw: pw * 1mm,
+    ph: ph * 1mm,
+    m: m,
+    size: size,
+    lead: lead,
+    pitch: line-pitch * size,
+    line-length: line-length,
+    block-extent: block-extent,
+    chars-per-line: chars-per-line,
+    lines: lines,
+  )
+}
+
 /// 把作用域切成竖排（行自上而下、列自右向左）。
 #let tate(body) = {
   set text(dir: ttb)
@@ -89,14 +147,120 @@
   }
 }
 
-/// 段落级探针（**不占位**）：记下「行长」与行的起点，供可断夹注 / 割注算「本行还剩多少」。
+/// 内部：把 `str` 或**纯文字**内容块换成 `str`（逐字簇处理前用）。
+#let plain-str(body) = if type(body) == str { body } else { body.text }
+
+#import "glyphs/registry.typ": glyph-registry
+
+/// 内部：把单个字符转成安全的正则（转义元字符）。
+#let regex-quote(c) = {
+  let special = "\\.+*?()[]{}^$|"
+  if special.contains(c) { "\\" + c } else { c }
+}
+
+/// 缺字矢量回退：把注册表里的字符换成**矢量字形**（SVG），不再显示字体的 `.notdef`（☒）。
 ///
-/// 装法：`#show par: note-par`（`book` 默认会装上，`line-probe: false` 可关）。
-/// 不装也能用 `inline-note`，只是 `breakable: true` 会退化成不可断。
-#let note-par(it) = layout(size => {
-  place(top + left, [#metadata((len: size.width)) <tategaki-line>])
-  it
-})
+/// - `registry`：字典，键是**字符**，值是 SVG 源码字符串（默认取 `glyphs/registry.typ`）。
+///
+/// 竖排里的方向：实测行内 `image` 会被内核转 −90°、`upright()` 会转 180°，
+/// 只有 `rotate(90deg, reflow: true, …)` 净旋转 0°，所以这里用它保证字形正立。
+#let glyph-fallback(registry: glyph-registry, body) = {
+  let keys = registry.keys()
+  if keys.len() == 0 {
+    return body
+  }
+  show regex(keys.map(regex-quote).join("|")): it => {
+    let svg = registry.at(it.text, default: none)
+    if svg == none {
+      it
+    } else {
+      // `rotate` 是**块级**元素，直接放在行内会强制换列；包进 `box` 才是行内。
+      // 方向：SVG 文件本身是正立标准方向；竖排下 `upright()`（逆时针 90°）净旋转 0°，
+      // `rotate(90deg, …)` 反而会转成 180° 倒置。
+      box(upright(image(bytes(svg), format: "svg", width: 1em, height: 1em)))
+    }
+  }
+  body
+}
+
+/// 内部：把相对长度（`em`）换成绝对长度——量一个全角字的宽度。
+/// （typst 不允许「相对长度 ÷ 绝对长度」，所以要先这样换算。）
+#let em-abs(len) = measure(text(size: len, [口])).width
+
+/// 沿行方向的正弦波浪线（长度 `length`）。坐标是**转置空间**：x 沿行、y 向页面左。
+/// `amp` / `period` 必须是绝对长度（用 `em-abs` 换算过）。
+#let wave-line(length, amp: 0.4pt, period: 5pt, stroke: 0.5pt) = {
+  let n-period = calc.max(1, int(calc.round(length / period)))
+  let n = n-period * 12
+  let comps = (curve.move((0pt, amp)),)
+  for i in range(1, n + 1) {
+    let x = length * i / n
+    let y = amp + amp * calc.sin(2 * calc.pi * n-period * i / n)
+    comps.push(curve.line((x, y)))
+  }
+  curve(fill: none, stroke: stroke, ..comps)
+}
+
+/// 书名号甲式（波浪线 `﹏`，CLReq A.5 / 教育部《重訂標點符號手冊》h12）。
+///
+/// 直排时画在文字**左侧**（CLReq 5.6.1：行间线在左）。波浪线用 `curve` 逐段画正弦，
+/// **每个字簇一个盒子**，所以可以跨列断开；同列内相邻字簇的相位一致、连成一条。
+///
+/// - `body`：要标线的文字（`str`；`content` 时整块不断）。
+/// - `stroke`：线型。
+/// - `gap`：线与字面框的间距。
+/// - `amp`：波浪的振幅（峰到谷 2 × `amp`）。
+/// - `period`：波浪的周期；每个字簇取整数个周期以保持相位连续。
+///
+/// 局限：只吃纯文字（`plain-str`）；振幅 / 周期要用 `em-abs` 换算成绝对长度。
+#let book-mark(
+  body,
+  stroke: 0.5pt,
+  gap: 0.12em,
+  amp: 0.04em,
+  period: 0.5em,
+  color: auto,
+  inset: 0.08em,
+) = context {
+  let cs = plain-str(body).clusters()
+  let n = cs.len()
+  let a = em-abs(amp)
+  let p = em-abs(period)
+  let i = em-abs(inset)
+  let ink = if color == auto { text.fill } else { color }
+  if n == 0 {
+    body
+  } else {
+    cs
+      .enumerate()
+      .map(((j, c)) => {
+        let m = measure(c)
+        // 整条线两端各缩进 `inset`：相邻两次调用（两个相邻的书名）因此断开。
+        let x0 = if j == 0 { i } else { 0pt }
+        let x1 = if j == n - 1 { m.width - i } else { m.width }
+        // 波浪线放在一个**零宽**的行内盒里（与 `cell-mark` 同一套底座），再接字簇。
+        //
+        // 不能写成 `box({ place(…); c })`：实测竖排下 `place` 在 `box` 里**仍占行内空间**，
+        // 盒子会变成 2em 宽、波浪线整体错位一格（相邻字簇的波浪线接不上）。
+        // 零宽盒显式 `width: 0pt`，`place` 再怎么占位也撑不开它。
+        box({
+          box(
+            width: 0pt,
+            height: m.height,
+            baseline: 50%,
+            place(
+              top + left,
+              dx: x0,
+              dy: m.height + gap,
+              wave-line(x1 - x0, amp: a, period: p, stroke: stroke + ink),
+            ),
+          )
+          c
+        })
+      })
+      .join()
+  }
+}
 
 /// 竖排书籍模板。
 ///
@@ -107,8 +271,12 @@
 /// - `line-pitch`：行送，单位 zw（1.7 即 1.7 倍字号）。
 /// - `margin`：`auto` 或 `(top:, bottom:, inside:, outside:)`；`inside` 是ノド（订口）。
 /// - `header` / `footer`：横排内容；`footer: auto` 输出页码。
-/// - `line-probe`：是否给每个段落装上 `note-par` 探针（可断夹注 / 割注靠它量「本行剩余」）。
-///   默认 `true`；不需要可断注音时关掉可以省掉每段一个 `metadata`。
+
+/// - `punct-adjust`：全角标点的宽度策略，直接透传给内核的 `text(punct-adjust:)`：
+///   `"auto"`（默认，标点参与两端对齐与连续约物挤压）/ `"grid"`（对齐与断行时标点保持整格，
+///   严格字格；连续约物与行首行末规则仍生效）/ `"solid"`（标点一律整格）。
+/// - `justify`：是否两端对齐。严格字格版面（中华书局本 / 台大本 / 刻本）传 `false`，
+///   列内字距恒为 1em；默认 `true`（日式 / CLReq 的行末调整）。
 #let book(
   preset: "ja",
   paper: "a5",
@@ -120,33 +288,27 @@
   header: none,
   footer: auto,
   page-offset: 0,
-  line-probe: true,
   foreground: none,
+  punct-adjust: "auto",
+  justify: true,
   body,
 ) = {
   let p = presets.at(preset)
-  let (pw, ph) = papers.at(paper)
-  let size = font-size
-  let leading = line-pitch * size - size
-  let line-length = chars-per-line * size
-  let block-extent = lines * line-pitch * size - (line-pitch - 1) * size
-  let m = if margin == auto {
-    let rest-v = ph * 1mm - line-length
-    let rest-h = pw * 1mm - block-extent
-    (
-      top: rest-v * 0.48,
-      bottom: rest-v * 0.52,
-      inside: rest-h * 0.53,
-      outside: rest-h * 0.47,
-    )
-  } else {
-    margin
-  }
+  // 几何一律走 `layout-geom`（唯一来源）。
+  let g = layout-geom(
+    paper: paper,
+    font-size: font-size,
+    chars-per-line: chars-per-line,
+    lines: lines,
+    line-pitch: line-pitch,
+    margin: margin,
+  )
+  let size = g.size
 
   set page(
-    width: pw * 1mm,
-    height: ph * 1mm,
-    margin: m,
+    width: g.pw,
+    height: g.ph,
+    margin: g.m,
     binding: right,
     foreground: foreground,
     header: if header == none {
@@ -160,30 +322,37 @@
     footer: if footer == auto {
       context {
         set text(dir: ltr, size: 0.8 * size)
-        if page-offset == 0 {
-          counter(page).display()
-        } else {
-          // 前置页（封面 / 目录）不计入正文页码：只改**显示**的数，不动计数器
-          // （计数器一动，奇偶页的订口 / 小口就翻，页边内容和版框会错位）。
-          numbering("1", counter(page).get().first() - page-offset)
-        }
+        // 前置页（封面 / 目录）不计入正文页码：只改**显示**的数，不动计数器
+        // （计数器一动，奇偶页的订口 / 小口就翻，页边内容和版框会错位）。
+        // 编号 ≤ 0（前置页）时不排，避免印出「0」。
+        let p = counter(page).get().first()
+        let n = if page-offset == 0 { p } else { p - page-offset }
+        if n > 0 { numbering("1", n) }
       }
     } else {
       footer
     },
   )
-  set text(font: p.fonts, lang: p.lang, region: p.region, size: size, dir: ttb)
+  set text(
+    font: p.fonts,
+    lang: p.lang,
+    region: p.region,
+    size: size,
+    dir: ttb,
+    punct-adjust: punct-adjust,
+  )
   // typst 的 par(spacing) 是段间「总」间距（会顶掉 leading），设成与 leading
   // 相等即得到「段间也是同样的行送」；LaTeX 的 \parskip 是额外叠加，语义不同。
   set par(
-    leading: leading,
-    justify: true,
+    leading: g.lead,
+    // 严格字格版面（中华书局本 / 台大本 / 刻本）传 `justify: false`：列内每字正好 1em，
+    // 不做两端对齐的拉伸（实测 justify: true 会把字距拉到 1.12em，破坏字格）。
+    justify: justify,
     first-line-indent: (amount: 1em, all: true),
-    spacing: leading,
+    spacing: g.lead,
   )
-  // 可断夹注 / 割注要靠它量「本行剩余」；不占位，只多一个 metadata。
-  // 注意：show rule 必须声明在 `book` 的作用域顶层，包在 `if` 块里会只作用于那个块。
-  show par: if line-probe { note-par } else { it => it }
+  // 缺字矢量回退（私用区异体字）
+  show: glyph-fallback.with(registry: glyph-registry)
   body
 }
 
@@ -196,12 +365,194 @@
 /// 状态更新写在**盒子内部**，不会泄漏到盒子外面。
 #let tcy-off = state("tategaki-tcy-off", false)
 
+/// 竖排页边内容（柱 / ノンブル / 书眉 / 页码）：画在**页面前景**里，字竖排。
+///
+/// **为什么不用 `page(header:)` / `page(footer:)`**：竖排内核只转置**正文流**，页眉 / 页脚
+/// 区域仍按页面坐标横排——横排的页眉在页面上就是横着的（实测 tw 的书眉被摊开在整页宽上、
+/// ja 的两位数ノンブル也是横的）。前景里 `rotate(90deg, text(dir: ttb, …))` 才是页面上
+/// 正立的竖排（`zh-book` 一直这么做）。
+///
+/// - `geom`：版面几何 `(pw:, ph:, m:, size:)`，用 `book` 的 auto 页边距公式算
+///   （`m` 是 `(top:, bottom:, inside:, outside:)`）。
+/// - `content` / `odd` / `even`：页边内容；`odd` / `even` 为 `auto` 时用 `content`；
+///   `none` 不排。
+/// - `side`：`"outer"`（小口）/ `"inner"`（ノド）/ `"left"` / `"right"`。
+/// - `edge`：`"top"`（天头：柱 / 书眉）/ `"bottom"`（地脚：ノンブル / 页码）。
+/// - `binding`：`right`（右綴じ）/ `left`。
+/// - `size`：字号；`none` = 用 `geom.size`。
+/// - `indent`：从页边中线向版心方向再缩进的量。
+/// - `only`：`none` / `"odd"` / `"even"`。
+///
+/// 注意：内容要能放进对应的页边（天头 / 地脚），超长会压到正文或出页。
+///
+/// 同一页可以调用多次（书眉 + 页码），也可以只用 `only` 挑奇偶页。实现上**只用 `place`**
+/// （out-of-flow），不包 100% 高的 `block`：页面前景里两个 100% 高的块会让整个前景溢出，
+/// 实测两个块都不渲染。
+#let marginal-v(
+  geom,
+  content: none,
+  odd: auto,
+  even: auto,
+  side: "outer",
+  edge: "top",
+  binding: right,
+  size: none,
+  indent: 0pt,
+  dy: auto,
+  only: none,
+) = context {
+  let p = counter(page).get().first()
+  let is-odd = calc.odd(p)
+  let skip = (only == "odd" and not is-odd) or (only == "even" and is-odd)
+  let c = if is-odd {
+    if odd == auto { content } else { odd }
+  } else {
+    if even == auto { content } else { even }
+  }
+  if skip or c == none {
+    []
+  } else {
+    // 右綴じ：奇数页在左（小口 = 左）；左綴じ：奇数页在右（小口 = 右）
+    let outer-is-left = (is-odd and binding == right) or (not is-odd and binding != right)
+    let left-side = if side == "left" {
+      true
+    } else if side == "right" {
+      false
+    } else if side == "outer" {
+      outer-is-left
+    } else {
+      not outer-is-left
+    }
+    let fs = if size == none { geom.size } else { size }
+    let m = geom.m
+    let ml = if outer-is-left { m.outside } else { m.inside }
+    let mr = if outer-is-left { m.inside } else { m.outside }
+    let x = if left-side {
+      ml / 2 - 0.4 * fs + indent
+    } else {
+      geom.pw - mr / 2 - 0.4 * fs - indent
+    }
+    // `dy` 覆盖：默认按页边距比例（天头 0.2×top、地脚 ph−0.8×bottom）；
+    // 需要绝对位置（中华书局本的书眉 7mm / 页码 ph−16mm）时传长度。
+    let y = if dy != auto {
+      dy
+    } else if edge == "top" {
+      0.2 * m.top
+    } else {
+      geom.ph - 0.8 * m.bottom
+    }
+    // **不能**包 `block(width: 100%, height: 100%)`：页面前景里放两个 100% 高的块会让
+    // 整个前景溢出页面，实测两个块**都**不渲染（tw 的书眉 + 页码同时消失就是这个原因；
+    // ja 的奇数页「柱 + ノンブル」同理）。`place` 是 out-of-flow，直接放在前景里即可。
+    place(top + left, dx: x, dy: y, {
+      // 页边内容里的数字（页码）不要被自动縦中横规则改写。
+      tcy-off.update(true)
+      rotate(90deg, reflow: true, text(dir: ttb, size: fs, c))
+    })
+  }
+}
+
 /// 页边内容的遮断状态。`marginal` 在自己的内容里把它置为 `true`，本层的 show rule
 /// （`tcy-rule` 等）读到 `true` 就原样返回，这样柱 / ノンブル不会被正文的自动规则改写。
 ///
 /// 局限：只能挡住**读这个 state 的**规则。用户自己写的 `#show "…": …` 之类任意规则
 /// 挡不住（typst 没有「遮断 show rule」的机制），需要用户自己把规则收进作用域块。
 #let marginal-off = state("tategaki-marginal-off", false)
+
+/// 正文页码：前置页（封面 / 目录）不计入正文编号。
+///
+/// - `p`：当前物理页号（`counter(page).get().first()`）。
+/// - `page-offset`：前置页数。
+///
+/// 只改**显示**的数，不动计数器（计数器一动，奇偶页的订口 / 小口就翻，
+/// 页边内容和版框会错位）。`n <= 0`（前置页）返回 `none`，调用方据此不排。
+#let page-num(p, page-offset: 0) = {
+  // `auto`：前置页（封面 / 目录）结束处有 `front-end` 标记，正文页码从 1 起。
+  let off = if page-offset == auto {
+    let hits = query(<tategaki-front-end>)
+    if hits.len() == 0 { 0 } else { hits.first().location().page() - 1 }
+  } else {
+    page-offset
+  }
+  let n = if off == 0 { p } else { p - off }
+  if n > 0 { n } else { none }
+}
+
+/// 前置页（封面 / 目录）结束的标记：正文开头放一个，页码与目录据此自动偏移。
+#let front-end = <tategaki-front-end>
+
+/// 竖排书眉 / 页码的**页面前景**（`book(foreground:)` 用）。
+///
+/// 四个预设的 `*-book` 都要在页面上画竖排的柱 / ノンブル，统一从这里取：
+/// 奇偶页书眉回退到 `title`、前置页不编号、奇偶页的小口 / ノド 判定都在这里，
+/// 预设只传自己的默认值。
+///
+/// - `geom`：`layout-geom` 的返回值。
+/// - `title`：书眉的默认内容。
+/// - `header` / `header-odd` / `header-even`：两页共用 / 奇数页 / 偶数页的柱；
+///   `auto` = 依次回退到 `header-odd`/`header-even` → `title`；`none` = 不排柱。
+/// - `header-mode`：`"both"`（両柱）/ `"odd"`（片柱）。
+/// - `number` / `numbering` / `page-offset`：ノンブル。
+/// - `header-dy` / `number-dy`：`auto` = 按页边距比例；给了长度就用绝对位置。
+/// - `extra`：追加到前景里的内容（页面坐标），目录两栏等用。
+#let page-fore(
+  geom,
+  title: none,
+  header: auto,
+  header-odd: auto,
+  header-even: auto,
+  header-mode: "both",
+  header-side: "outer",
+  header-indent: 0pt,
+  header-size: none,
+  header-dy: auto,
+  number: true,
+  numbering: "1",
+  footer: auto,
+  number-side: "outer",
+  number-indent: 0pt,
+  number-size: none,
+  number-dy: auto,
+  page-offset: 0,
+  extra: none,
+) = context {
+  let n = page-num(counter(page).get().first(), page-offset: page-offset)
+  let odd-head = if header != auto { header } else if header-odd == auto { title } else { header-odd }
+  let even-head = if header != auto { header } else if header-even == auto { title } else { header-even }
+  if header != none {
+    marginal-v(
+      geom,
+      odd: odd-head,
+      even: even-head,
+      side: header-side,
+      edge: "top",
+      indent: header-indent,
+      size: header-size,
+      dy: header-dy,
+      only: if header-mode == "odd" { "odd" } else { none },
+    )
+  }
+  // `footer` 给了内容就原样用（tw 的 `footer:` 参数）；`auto` = 排编号。
+  let foot = if footer != auto {
+    footer
+  } else if n != none {
+    number-fmt(numbering, n)
+  } else {
+    none
+  }
+  if number and foot != none {
+    marginal-v(
+      geom,
+      content: foot,
+      side: number-side,
+      edge: "bottom",
+      indent: number-indent,
+      size: number-size,
+      dy: number-dy,
+    )
+  }
+  if extra != none { extra }
+}
 
 /// 縦中横：把 2–3 位数字横排塞进一格（1zw × 1zw）。
 ///
@@ -251,10 +602,12 @@
   gap: 0pt,
   body,
 ) = {
+  // 正则在这里建一次；旧实现写在处理器里，每个匹配都重建一遍。
+  let num-re = regex("^\d{" + str(min-digits) + "," + str(digits) + "}$")
   show regex(pattern): it => context {
     let t = it.text
     let ok = enable and not tcy-off.get() and not marginal-off.get()
-    if ok and t.len() <= digits and t.len() >= min-digits and t.match(regex("^\d{" + str(min-digits) + "," + str(digits) + "}$")) != none {
+    if ok and t.len() <= digits and t.len() >= min-digits and t.match(num-re) != none {
       if gap == 0pt {
         tcy(t)
       } else {
@@ -324,6 +677,17 @@
   "（", "〔", "［", "｛", "〈", "《", "「", "『", "【", "〘", "〖", "〝", "‘", "“", "‹", "«", "｟",
 )
 
+/// 内部：把字符数组变成查表用的字典（`split-2` 的禁则判定从 O(表长) 降到 O(1)）。
+#let char-set(arr) = {
+  let d = (:)
+  for c in arr { d.insert(c, true) }
+  d
+}
+
+/// 默认禁则表的查表字典（`split-2` 用；见 `char-set`）。
+#let kinsoku-no-start-set = char-set(kinsoku-no-start)
+#let kinsoku-no-end-set = char-set(kinsoku-no-end)
+
 /// 内部：把一段文字拆成两行（双行小注用）。
 ///
 /// 规则（JLReq 3.4.2）：在**可断处**、且最接近全文一半的位置断开；第二行不得长于
@@ -337,7 +701,10 @@
   let cs = s.clusters()
   let n = cs.len()
   if n <= 1 { return (s, "") }
-  let ok = p => p > 0 and p < n and not no-start.contains(cs.at(p)) and not no-end.contains(cs.at(p - 1))
+  // 默认表用模块级预算好的字典；自定义表现算一次（O(表长)，不是 O(n×表长)）。
+  let ns = if no-start == kinsoku-no-start { kinsoku-no-start-set } else { char-set(no-start) }
+  let ne = if no-end == kinsoku-no-end { kinsoku-no-end-set } else { char-set(no-end) }
+  let ok = p => p > 0 and p < n and not ns.at(cs.at(p), default: false) and not ne.at(cs.at(p - 1), default: false)
   let mid = calc.ceil(n / 2)
   let pick = none
   for p in range(mid, n) {
@@ -495,28 +862,15 @@
   })
 }
 
-/// 每个可断注音实例的计数器（用来在 `query` 结果里认出自己）。
-#let note-counter = counter("tategaki-note")
-
-/// 内部：注音所在行的信息 `(rem: 本行从注音起点到行尾还剩多少, len: 行长)`；量不到时返回 `none`。
-///
-/// 位置来自**上一轮**排版的 `metadata`（typst 的 introspection 会迭代到稳定），
-/// 所以第一次调用返回 `none`，第二轮起才有值。`id` 是注音实例的序号（从 1 起）。
-#let note-line-info(id) = {
-  let notes = query(<tategaki-note>)
-  if id > notes.len() { return none }
-  let me = notes.at(id - 1)
-  let p = me.location().position()
-  if p == none { return none }
-  let lines = query(<tategaki-line>).filter(e => e.location().page() == me.location().page())
-  if lines.len() == 0 { return none }
-  let line = lines.first()
-  let lp = line.location().position()
-  if lp == none { return none }
-  // 竖排：沿行 = 页面 y；横排：沿行 = 页面 x。
-  let vertical = text.dir == ttb or text.dir == btt
-  let used = if vertical { p.y - lp.y } else { p.x - lp.x }
-  (rem: line.value.len - used, len: line.value.len)
+/// 内部：把「字组」数组对半拆成两小列（不做禁则；字组本身已是最小不可拆单位）。
+#let split-units(arr) = {
+  let n = arr.len()
+  if n <= 1 {
+    (arr.join(), none)
+  } else {
+    let mid = int(calc.ceil(n / 2))
+    (arr.slice(0, mid).join(), arr.slice(mid).join())
+  }
 }
 
 /// 行内双行小注（割注 / 夹注）。
@@ -542,25 +896,20 @@
 ///   内核按 JLReq 3.1.5 / JIS 压成半格：天付き / ベタ組）；`true` 时始终占整格（古籍夹注）。
 /// - `breakable`：放不下时是否按 JLReq 3.4.3 拆到下一行 / 下一页（见下）。
 ///
-/// **断行算法（`breakable: true`）**——先量夹注长度，再按「是否可能换行 / 换页」选不同的
-/// 盒子组合，而不是用一个盒子解决所有情况：
+/// **断行算法（`breakable: true`）**——递归切段，每段一个盒子、段间强制换行：
 ///
-/// 1. 量出整块夹注的沿行长度 `w`，以及本行从夹注起点到行尾的剩余空间 `rem`、行长 `L`
-///    （`rem` / `L` 来自 `note-par` 放的不占位探针 + `location().position()`）。
-/// 2. `w <= rem`：**一个盒子**（现有行为，最省）。
-/// 3. `rem < w`：**每段一个盒子 + 段间强制换行**。第一段按 `rem` 切（带开括弧），
-///    之后每段按整行 `L` 切，末段带闭括弧；每段各自按 `split-2` 拆成两行小字。
-///    - 只可能换行（`w <= L`）：两段就够。
-///    - 可能换页（`w > L`）：段数 = `ceil((w - rem) / L) + 1`，跨页由流式布局自然处理
-///      （下一行在下一页），不需要额外机制。
-///    - 本行连一列都放不下（`rem` 太小）：先强制换行，再从行首按整行切。
+/// 1. `layout(size => …)` 在段落里拿到的 `size.width` 就是**从当前位置到行尾还剩多少**
+///    （实测：行中给剩余、行首给整行），不需要任何探针或 `query`。
+/// 2. 本行放得下 → 一个盒子。
+/// 3. 放不下 → 按 `size.width` 切出本行的一段（带开括弧），`linebreak()` 之后把剩下的
+///    交给下一层 `layout`——那时 `size.width` 已经是整行行长，末段带闭括弧。
+///    跨页由流式布局自然处理（下一行在下一页），不需要额外机制。
+/// 4. 本行连一列都放不下 → 先 `linebreak()`，再从行首重排。
 ///
-/// 位置来自上一轮排版，typst 的 introspection 会迭代到稳定，所以需要 2 轮收敛；
-/// **同一段里可断夹注越多，需要的轮数越多，建议每段不超过 3 个**（typst 最多迭代 5 轮，
-/// 超过会给出警告并停在最后一轮）。
+/// 单轮排版即可收敛（不再依赖 introspection 迭代），所以同一段里可断夹注的个数不受限。
 ///
-/// 局限：`breakable` 只对 `str` / `(str, str)` 生效；没有装 `note-par` 时退化成不可断；
-/// 段的切点不做禁则调整（只按字数切），行内两行小字的切点才走 `split-2` 的禁则。
+/// 局限：`breakable` 只对 `str` / `(str, str)` 生效；段的切点不做禁则调整（只按字数切），
+/// 行内两行小字的切点才走 `split-2` 的禁则。
 #let inline-note(
   body,
   size: 0.5em,
@@ -574,14 +923,13 @@
   bracket-box: false,
   open: true,
   close: true,
+  units: none,
 ) = {
   // 内部：把两行小字装成一个**不可断**的盒。
   //
-  // `probe: true` 时把定位用的 `metadata` 放进盒子**内部**，这样它和注音一起被行分割器
-  // 移动（放在盒子外面的话，行分割器可能在标签和注音之间断开，量到的位置就不对了）。
   // `row-align` 是两行小字沿行方向的对齐：`"center"`（JLReq 割注：两行行长尽量等长后居中）
   // 或 `"start"`（古籍夹注：两小列齐头）。
-  let note-box(l1, l2, o: open, c: close, probe: false) = {
+  let note-box(l1, l2, o: open, c: close) = {
     let inner = {
       set text(size: size)
       if l2 == none {
@@ -602,9 +950,6 @@
     // be interpreted as a baseline shift).
     box(baseline: horizon, {
       set par(justify: false, first-line-indent: 0em, leading: gap)
-      if probe {
-        [#metadata(()) <tategaki-note>]
-      }
       // 括弧默认当普通文本排（行首 / 行末会被内核按 JLReq 3.1.5 / JIS 压成半格：天付き / ベタ組）；
       // `bracket-box: true` 时放进固定宽度的盒子，始终占整格（古籍夹注要这样）。
       if bracket != none and o {
@@ -635,93 +980,78 @@
 
   let rows = if type(body) == array and body.len() == 2 {
     body
+  } else if units != none {
+    split-units(units)
   } else if type(body) == str {
     split-2(body, no-start: no-start, no-end: no-end)
   } else {
     (body, none)
   }
-  // 阅读顺序的全文（可断时用来切段）；不是纯文本就不给断。
-  let full = if type(body) == str {
-    body
+  // 可断时的切分单位：给了 `units`（带行内标记的字组）就按它切；否则按字簇切（纯文本）。
+  let items = if units != none {
+    units
+  } else if type(body) == str {
+    body.clusters()
   } else if type(body) == array and body.len() == 2 and body.all(x => type(x) == str) {
-    body.at(0) + body.at(1)
+    (body.at(0) + body.at(1)).clusters()
   } else {
     none
   }
 
-  // 情况 0：不可断 / 不是纯文本 → 一个盒子。
-  if not breakable or full == none {
+  // 情况 0：不可断 / 没有切分单位 → 一个盒子。
+  if not breakable or items == none {
     note-box(rows.at(0), rows.at(1))
   } else {
-    note-counter.step()
+    // `measure` 要在 context 里调用。
     context {
-      let id = note-counter.get().first()
-      let info = note-line-info(id)
-      if info == none {
-        // 第一轮：还不知道剩余空间。放一个**占满本行剩余空间**的探针盒 + 强制换行——
-        // 这样本行的排版（含两端对齐的拉伸）与最终「第一段填满本行」时一致，
-        // 下一轮量到的位置才不会在两轮之间来回跳（否则 introspection 不收敛）。
-        box(width: 1fr, [#metadata(()) <tategaki-note>]) + linebreak(justify: true)
+    let cw = measure(text(size: size)[字]).width // 一列（一个注音字）的宽度
+    let ow = if bracket == none or not open {
+      0pt
+    } else {
+      measure(text(size: bracket-scale * size, bracket.at(0))).width
+    }
+    let cwid = if bracket == none or not close {
+      0pt
+    } else {
+      measure(text(size: bracket-scale * size, bracket.at(1))).width
+    }
+    // 可断：递归切段。每层 `layout(size => …)` 拿到的 `size.width` 就是**从当前位置到行尾
+    // 还剩多少**（实测：行中给剩余、行首给整行），所以切出本行放得下的一段，剩下的换行后
+    // 交给下一层——那时 `size.width` 已经是整行行长。
+    //
+    let seg(rest, first: true, depth: 0) = layout(size => {
+      let total = rest.len()
+      if total == 0 { return [] }
+      // 兜底：行太短（连一列都放不下）时不要无限换行。
+      if depth > 8 {
+        let pair = if units != none {
+          split-units(rest)
+        } else {
+          split-2(rest.join(), no-start: no-start, no-end: no-end)
+        }
+        return note-box(..pair, o: first and open, c: close)
+      }
+      let o = if first { ow } else { 0pt }
+      // 每段都预留闭括弧的位置，这样末段一定放得下。
+      let cols = int(calc.floor((size.width - o - cwid) / cw))
+      if cols < 1 {
+        linebreak(justify: true) + seg(rest, first: false, depth: depth + 1)
       } else {
-        // 先量夹注长度，再决定用哪种盒子组合。
-        let whole = note-box(
-          ..split-2(full, no-start: no-start, no-end: no-end),
-          probe: true,
-        )
-        let w = measure(whole).width
-        if w <= info.rem {
-          // 情况 1：放得下 → 一个盒子。
-          whole
+        let take = int(calc.min(2 * cols, total))
+        let last = take == total
+        let chunk = rest.slice(0, take)
+        let pair = if units != none {
+          split-units(chunk)
         } else {
-        // 情况 2 / 3：放不下 → 按「本行剩余 / 整行」切段，每段一个盒子，段间强制换行。
-        let cw = measure(text(size: size)[字]).width // 一列（一个注音字）的宽度
-        let ow = if bracket == none or not open {
-          0pt
-        } else {
-          measure(text(size: bracket-scale * size, bracket.at(0))).width
+          split-2(chunk.join(), no-start: no-start, no-end: no-end)
         }
-        let cwid = if bracket == none or not close {
-          0pt
-        } else {
-          measure(text(size: bracket-scale * size, bracket.at(1))).width
-        }
-        let cs = full.clusters()
-        let total = cs.len()
-        // 累加器：`avail` 是当前这一行还能放多长，`first` 表示是不是第一段，
-        // `probed` 表示定位用的 metadata 是否已经放进某个盒子。
-        let st = (pos: 0, avail: info.rem, first: true, probed: false, out: ())
-        while st.pos < total {
-          let o = if st.first { ow } else { 0pt }
-          // 每段都预留闭括弧的位置，这样末段一定放得下。
-          let cols = int(calc.floor((st.avail - o - cwid) / cw))
-          if cols < 1 {
-            // 这一行连一列都放不下：强制换行，下一段从行首开始。
-            st.out.push(linebreak(justify: true))
-            st.avail = info.len
-            st.first = false
-          } else {
-            let remaining = total - st.pos
-            let take = int(calc.min(2 * cols, remaining))
-            let last = take == remaining
-            let chunk = cs.slice(st.pos, st.pos + take).join()
-            st.out.push(note-box(
-              ..split-2(chunk, no-start: no-start, no-end: no-end),
-              o: st.first and open,
-              c: last and close,
-              probe: not st.probed,
-            ))
-            st.probed = true
-            st.pos += take
-            st.avail = info.len
-            st.first = false
-            if not last {
-              st.out.push(linebreak(justify: true))
-            }
-          }
-        }
-        st.out.join()
+        note-box(..pair, o: first and open, c: last and close)
+        if last { [] } else {
+          linebreak(justify: true) + seg(rest.slice(take), first: false, depth: depth + 1)
         }
       }
+    })
+    seg(items)
     }
   }
 }
@@ -765,53 +1095,54 @@
 /// 与 `inline-note`（双行割注 / 古籍集注）的区别：注只占一个小字的高（宽），
 /// 走的是普通行内流，所以长注会像正文一样自然跨列、跨页，不需要切段。
 ///
-/// **为什么逐字装盒子**：小字只有 `size`（默认 0.7em）厚，若直接 `text(size: 0.7em)`，
-/// 整列只剩 0.7em 厚，列距会变（大字标题撑宽列间距是同一个毛病）。逐字包进
-/// 「厚 = 正文字号、宽 = 字宽」的盒子，注就钉在 1em 的列里，小字在列内居中。
-/// 代价：注文里的标点不参与内核的约物挤压（`。` `、` 按整格走），行内禁则也只在盒外生效。
+/// **实现（2026-12 起）**：直接用 `text(size:)` 走文本流，不再逐字装盒子。
+/// 内核把**非空行**的厚度钉在段落字号上（见 `docs/vertical-kernel.md` §7），
+/// 所以小字注既不会把列撑瘦、列距也不变，小字在列内自然居中；而注文里的标点
+/// 重新参与内核的约物挤压与**禁则**（列首不排收尾标点、列尾不排起始标点）——
+/// 旧的逐字装盒实现两样都做不到（实测 zh / ja 的注列有上百处列首孤点）。
 ///
-/// - `body`：注文，`str`（推荐；标点按字面排）或 content（content 会被转成字符串）。
-/// - `size`：注文字号（相对正文字号），默认 0.7em。
+/// **注意**：注必须是**正文段落里的一段**，不能整段都包在 `text(size:)` 里——
+/// 整段只有注时，段落自己的字号就是注字号，列会按注字号变薄（实测列距 0.75em + 行间）。
+/// 需要「整段都是注」时，用 `box` 或在段首放一个正文字号的空 `text` 顶住段落字号。
+///
+/// - `body`：注文，`str`（推荐；标点按字面排）、纯文字 content（取其文字），
+///   或**带行内标记的 content**（整块按注字号排，行内标记照常生效）。
+/// - `size`：注文字号（相对正文字号），默认 0.75em（中华书局本 / 台大本实测 0.73–0.76em）。
 /// - `fill`：颜色，默认继承。
-/// - `bracket`：首尾括弧，例如 `("〔", "〕")`；`none` 不加。括弧随注同样厚。
+/// - `bracket`：首尾括弧，例如 `("〔", "〕")`；`none` 不加。
 /// - `bracket-scale`：括弧字号倍数（相对注文字号），默认 1。
 #let inline-note-line(
   body,
-  size: 0.7em,
+  size: 0.75em,
   fill: auto,
   bracket: none,
   bracket-scale: 1,
-) = context {
-  let thick = text.size
-  let ink = if fill == auto { text.fill } else { fill }
-  // content → str：逐字排要在字符串上切。
+) = {
+  // `body` 可以是 `str`、纯文字 content，或**带行内标记的 content**（书名号 / 专名号 /
+  // 着重号 / ルビ……）。前两种取其文字走文本流；带标记的整块按注字号排。
+  //
+  // 旧版把第三种直接当成 `""`，整条注会**消失**（实测 sishu-print 的「論語無能字」
+  // 那条集注整块不见了）。`none` 在这里表示「不是纯文字」。
   let s = if type(body) == str {
     body
   } else if type(body) == content and body.has("text") {
     body.text
   } else {
-    ""
+    none
   }
-  let one(c, fs) = box(
-    width: measure(text(size: fs, c)).width,
-    height: thick,
-    baseline: 50%,
-    place(
-      top + left,
-      dx: 0pt,
-      dy: (thick - fs) / 2,
-      // 竖排里小字的字面框比字号矮，`dy` 只把 em 框往下推一半，视觉上仍在列中。
-      text(size: fs, fill: ink, c),
-    ),
-  )
-  let cells = s.clusters().map(c => one(c, size))
   let open = if type(bracket) == array { bracket.at(0) } else if bracket == none { none } else { bracket }
   let close = if type(bracket) == array { bracket.at(1) } else if bracket == none { none } else { bracket }
-  if cells.len() == 0 { [] } else {
+  if s == "" and open == none { [] } else {
+    let ink = fill
+    let mk(c, fs) = if ink == auto { text(size: fs, c) } else { text(size: fs, fill: ink, c) }
     let out = ()
-    if open != none { out.push(one(open, size * bracket-scale)) }
-    out += cells
-    if close != none { out.push(one(close, size * bracket-scale)) }
+    if open != none { out.push(mk(open, size * bracket-scale)) }
+    if s == none {
+      out.push(mk(body, size))
+    } else if s != "" {
+      out.push(mk(s, size))
+    }
+    if close != none { out.push(mk(close, size * bracket-scale)) }
     out.join()
   }
 }
@@ -830,7 +1161,8 @@
 /// - `body`：标题文字（`str` 或 content；content 会取其中的文本）。
 /// - `size`：标题字号（相对正文字号），默认 1.3em。
 /// - `fill`：颜色，`auto` = 继承。
-#let title-inline(body, size: 1.3em, fill: auto) = context {
+/// - `weight`：字重，`auto` = 继承；标题要加粗时传 `"bold"`。
+#let title-inline(body, size: 1.3em, fill: auto, weight: auto) = context {
   let thick = text.size
   let ink = if fill == auto { text.fill } else { fill }
   let s = if type(body) == str {
@@ -840,11 +1172,17 @@
   } else {
     ""
   }
+  // `text(weight:)` 不接受 `auto` 的透传，所以分两支写。
+  let styled(c) = if weight == auto {
+    text(size: size, fill: ink, c)
+  } else {
+    text(size: size, weight: weight, fill: ink, c)
+  }
   let one(c) = box(
-    width: measure(text(size: size, c)).width,
+    width: measure(styled(c)).width,
     height: thick,
     baseline: 50%,
-    place(top + left, dx: 0pt, dy: (thick - size) / 2, text(size: size, fill: ink, c)),
+    place(top + left, dx: 0pt, dy: (thick - size) / 2, styled(c)),
   )
   let cells = s.clusters().map(one)
   if cells.len() == 0 { [] } else { cells.join() }
@@ -933,12 +1271,6 @@
 // 标点位置校正
 // ─────────────────────────────────────────────────────────────────────────────
 
-/// 内部：把单个字符转成安全的正则（转义元字符）。
-#let regex-quote(c) = {
-  let special = "\\.+*?()[]{}^$|"
-  if special.contains(c) { "\\" + c } else { c }
-}
-
 /// 标点位置校正：按字符把标点移到指定位置（竖排里主要是「点号居中」「引号贴角」）。
 ///
 /// - `shifts`：字典，键是单个字符，值是 `(dx, dy)`，**单位是 em 的数字**（相对当前字号，
@@ -972,4 +1304,89 @@
     }
     body
   }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// 封面 / 书眉 / 注的标记
+// ─────────────────────────────────────────────────────────────────────────────
+
+/// 封面：书名 + 副题（竖排：书名距天 `lead`）。
+#let cover(
+  title: "四書章句集注",
+  subtitle: "宋　朱熹　集注",
+  lead: 55mm,
+  title-size: 1.9em,
+  sub-size: 1em,
+  gap: 6em,
+) = {
+  // 竖排里「沿行方向的空白」用零高盒子给（行首 `h()` 会被吃掉）。
+  box(width: lead, height: 0pt)
+  text(size: title-size, title)
+  box(width: gap, height: 0pt)
+  text(size: sub-size, subtitle)
+}
+
+/// 「正在排标题体里的注」的状态。标题规则在渲染注之前置真、之后置假；
+/// 注的实现据此决定排法（横排本里：标题里的注走行内小字，正文里的注走脚注）。
+#let in-heading = state("tategaki-in-heading", false)
+
+/// 注的标签。`as-note` 给注打上它，目录 / 标题规则据此把注从标题里排除。
+#let note-tag = <tategaki-note>
+
+/// 包住注的内容：前面加一个零宽、带 `note-tag` 标签的 `metadata`。
+#let as-note(c) = [#metadata(none) #note-tag #c]
+
+/// 内容里（**任意深度**）有没有带 `note-tag` 的元素。
+///
+/// `as-note` 返回的是一个序列（`metadata` + 注内容），所以不能只看顶层标签。
+#let has-note(c) = {
+  if c.at("label", default: none) == note-tag {
+    true
+  } else {
+    c.at("children", default: ()).any(has-note)
+  }
+}
+
+/// 取标题体里的**标题文字**：收 `text` 元素，遇到注（`note-tag`）就停。
+#let title-text(body) = {
+  let kids = body.at("children", default: (body,))
+  let out = ""
+  for k in kids {
+    if has-note(k) { break }
+    if k.func() == text { out += k.at("text", default: "") }
+  }
+  out
+}
+
+/// 把标题体拆成 `(标题文字, 其余内容)`：注（`note-tag`）及其后的内容落到第二项。
+///
+/// 标题规则用它只给**标题**套大字 / 粗体 / 标题字体，注仍按正文字号排。
+#let split-heading(body) = {
+  let kids = body.at("children", default: (body,))
+  let title = ""
+  let rest = ()
+  let in-note = false
+  for k in kids {
+    if in-note {
+      rest.push(k)
+    } else if has-note(k) {
+      in-note = true
+      rest.push(k)
+    } else if k.func() == text {
+      title += k.at("text", default: "")
+    }
+  }
+  (title, rest.join())
+}
+
+/// 当前章的标题文字（`here()` 之前最近的一个层级 ≤ `level` 的 heading）。
+///
+/// 书眉用它做「奇数页排章名」：`header-odd: context current-heading()`。
+#let current-heading(level: 1) = {
+  let hits = query(selector(heading).before(here()))
+  let out = ""
+  for h in hits {
+    if h.at("depth", default: 1) <= level { out = title-text(h.at("body")) }
+  }
+  out
 }

@@ -12,8 +12,10 @@
 - 说明：[`docs/vertical-kernel.md`](docs/vertical-kernel.md)；语言支持见 [`docs/vertical-support.md`](docs/vertical-support.md)
 
 内核提供：竖排排版、**竖排装饰线**（`underline` 在列右 / `overline` 在列左 / `strike` 穿轴，可跨列断开）、
-**`columns()` 段組み**、**`#super` / `#sub` 的竖排位移**、**字体缺 `vert` 时的旋转回退**、
-**竖排日文行末句点保留二分アキ**（JIS X 4051）。其余全部在宏包里。
+**`columns()` 段組み**（`axis: "block"` 左右两栏 / `axis: "inline"` **上下两栏**，目录用后者）、
+**`#super` / `#sub` 的竖排位移**、**字体缺 `vert` 时的旋转回退**、
+**竖排日文行末句点保留二分アキ**（JIS X 4051）、**脚注按页重新编号**（`footnote(reset: "page")`）。
+其余全部在宏包里。
 
 因此本包**不能**从 Typst Universe 安装（Universe 用官方 typst 编译），请用本地路径导入。
 
@@ -41,27 +43,40 @@
 ## 结构
 
 ```
-lib.typ            入口：导出 core 与三个预设
+lib.typ            入口：导出 core / marks / toc / source、五个预设与 generic.typ
 core.typ           与语言无关的原语：book / tate / tcy / tcy-rule / ruby / side-note /
-                   inline-note（可断）/ emphasis-mark / marginal / punct-shift /
-                   upright / upright-image / side-line / note-par
+                   inline-note（可断，可按字组切）/ emphasis-mark / marginal / punct-shift /
+                   upright / upright-image / side-line / cover / current-heading /
+                   as-note / split-heading / title-text / in-heading
+marks.typ          标记件：宫格**九宫定位**（cell-mark / gong）、专名号（xian-mark，可断开、带颜色）、
+                   圈号（quan-mark / circle-rule）、书名号替换（shuming-rule）、
+                   引文缩进（quote-block）、标题规则（heading-rule）、缺字矢量回退（glyph-fallback，
+                   字形在 `glyphs/`）
+toc.typ            目录：条目换行 + 引导点 + 页码；竖排默认**上下两栏**（内核的沿行方向分栏）
+source.typ         源文档约定：source-marks / load-source（**不解析、不分类**，直接把源文件求值成内容）
+generic.typ        通用入口 `tategaki`：把任意横排文章直接改竖排（默认按日语排版规定）
+glyphs/            缺字矢量字形：一个字形一个 SVG（`U+EEB9.svg` 这样的码位名）+ registry.typ
 presets/ja.typ     日文（JLReq）：ja-book、ja-ruby-*、ja-ruby-text、ja-warichu、ja-bouten、
                    ja-bousen、ja-heading（行取り）、ja-bochu（行間注）、ja-super/sub、ja-figure
 presets/tw.typ     港台繁体（CLReq）：tw-book、tw-punct-shift、tw-xian、tw-shuming、
                    tw-siming、tw-zhuozhong、tw-quandian、tw-bopomofo、tw-heading、tw-latin-gap
+presets/zh.typ     中华书局式（繁体竖排）：zh-book、zh-heading、zh-note / zh-note-line / zh-note-xu、
+                   zh-indent、zh-zhi、zh-shuming、zh-xian
+presets/heng.typ   大陆横排（GB/T 15834）：heng-book、heng-marks（集注作脚注、引文整段缩进）
 presets/guji.typ   古籍：guji-book（版框 / 版心 / 界行各型）、guji-jiazhu、guji-judou、
                    guji-quandian、guji-meipi、guji-pangpi、guji-jiaochou*、guji-taitou、
                    guji-kaeri / guji-okuri、guji-shuer、guji-paiji、guji-tiqian、guji-seal(-at)
-docs/              内核设计、语言支持、预设说明（presets.md + preset-{ja,tw,guji}.md）、
+docs/              内核设计、语言支持、预设说明（presets.md + preset-{ja,tw,guji,zh}.md）、
                    对标报告、古籍样张试排、排印测试说明
-tests/             排印测试（断言失败 = 编译失败）：core / kernel / ja / tw / guji / note-break
+tests/             排印测试（断言失败 = 编译失败）：core / kernel / generic / ja / tw / zh / guji /
+                   note-break
 tools/             run-tests.sh（跑全部测试与样张、出拼图与报告，bash）、sheet.typ（拼图模板）
 bench/             与 LaTeX 日文竖排引擎的对标：语料、字体、typst 与 LaTeX 源码、脚本、图
 ```
 
 API 与默认值见 [`docs/presets.md`](docs/presets.md)，各预设的完整说明见
 [`docs/preset-ja.md`](docs/preset-ja.md)、[`docs/preset-tw.md`](docs/preset-tw.md)、
-[`docs/preset-guji.md`](docs/preset-guji.md)。
+[`docs/preset-guji.md`](docs/preset-guji.md)、[`docs/preset-zh.md`](docs/preset-zh.md)。
 
 ## 排印测试
 

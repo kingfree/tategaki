@@ -11,13 +11,15 @@
 | `tate(body)` | 只把作用域切成竖排 |
 | `upright(body)` / `upright-image(path, ...)` | 把内容 / 图片在页面上正立（抵消页面层的 90° 旋转） |
 | `side-line(body, side:, stroke:, offset:)` | 行间线：`"left"` = `overline`（专名号 / 书名号 / 傍线在左），`"right"` = `underline`（傍线 / 着重线在右）；可跨列断开 |
+| `book-mark(body, stroke:, gap:, amp:, period:)` | 书名号甲式（左侧波浪线）：逐字簇一个盒子，可跨列断开、同列内相位连续。波浪线放在**零宽**行内盒里（`place` 在 `box` 里仍占行内空间，直接 `box({ place(…); c })` 会让盒子变成 2em 宽、波浪线错位一格） |
+| `marginal-v(geom, content:, odd:, even:, side:, edge:, binding:, size:, indent:, only:)` | 竖排页边内容（书眉 / 柱 / 页码），画在**页面前景**里。只用 `place`、不包 100% 高的 `block`（前景里两个 100% 高的块会让整个前景溢出、两个块都不渲染） |
 | `book(...)` | 竖排书籍模板：右綴じ、奇偶页镜像页边距、字詰め / 行数、行送、横排页眉与页码 |
 | `tcy(body, fit:)` | 縦中横（2–3 位数字横排塞进一格）；`fit: "shrink"`（默认）盒子恒为 1zw × 1zw，`"extend"` 不缩放、厚度取自然宽度 |
 | `tcy-rule(enable:, digits:, min-digits:, pattern:, gap:, body)` | 自动縦中横的 show rule；`gap` 在盒子前后各加一段弱空格（行首行末自动消失），用于 CLReq 2.1.3 的中西文间距 |
 | `ruby(base, reading, size:)` | 简单注音（占行内位置） |
 | `side-note(base, reading, kind:, size:, side:, spread:, align:, offsets:)` | 旁注引擎：注音层 `place` 到盒外，不撑厚行；长度不等时按 2:1 调整字间；`offsets` 给每个注音项一个 `(dx, dy)` 偏移（注音调号定位用） |
 | `inline-note(body, size:, bracket:, bracket-scale:, gap:)` | 行内双行小注（割注 / 夹注） |
-| `inline-note-line(body, size:, fill:, bracket:, bracket-scale:)` | 单行小注（一行割注 / 点校本夹注）：小字沿本列继续排、不占额外列宽；逐字装进「厚 = 正文字号」的盒子，所以注文再长也不会把列撑瘦（直接 `text(size: 0.7em)` 会让整列只剩 0.7em 厚、列距跟着变）。长注自然跨列跨页，不需要切段 |
+| `inline-note-line(body, size:, fill:, bracket:, bracket-scale:)` | 单行小注（一行割注 / 点校本夹注）：小字沿本列继续排、不占额外列宽。**文本流实现**（`text(size:)`）：内核把非空行的厚度钉在段落字号上，所以列距不变、小字在列内居中，注文里的标点重新参与禁则与挤压。`body` 可以是 `str`、纯文字 content，或**带行内标记的 content**（书名号 / 专名号 / 着重号整块按注字号排） |
 | `title-inline(body, size:, fill:)` | 标题字：字号大于正文但**列距不变**（逐字 1em 厚盒，字形向行间对称溢出）；返回行内内容，后面的正文 / 注可以接着排在同一列 |
 | `emphasis-mark(body, mark:, size:, side:)` | 着重号 / 圏点 |
 | `marginal(content:, odd:, even:, side:, binding:, indent:, gap:, v:, size:, only:)` | 柱 / 页码等页边内容，按奇偶页对齐小口或订口 |
@@ -113,9 +115,9 @@
 
 - `side-note` 不做「注音压到邻字上」的判断，也不支持熟語ルビ在亲文字之间断行。
 - `inline-note`（割注 / 夹注）默认是不可断的行内盒；`breakable: true` 时按 JLReq 3.4.3
-  跨列 / 跨页断行（先量长度，再按「放得下 / 要换行 / 要换页」选不同的盒子组合），
-  需要 `note-par` 探针（`book` 默认装上）。同一段里可断夹注建议不超过 3 个。
-- 三个预设的字体链都只是候选，缺字时由 typst 按覆盖率回退；台湾式「点号居中」需要字体本身
+  跨列 / 跨页断行：递归用 `layout()` 量「本行剩余」，切出放得下的一段，剩下的换行后
+  交给下一层。单轮排版即可收敛，同一段里可断夹注的个数不受限。
+- 各预设的字体链都只是候选，缺字时由 typst 按覆盖率回退；台湾式「点号居中」需要字体本身
   提供相应字形，否则用 `punct-shift` 校正。
 - 竖排下 `underline` / `overline` / `strike` 已可用（内核支持）：`underline` 在列的**右**侧、
   `overline` 在列的**左**侧、`strike` 穿过列轴，可跨列断开；`evade`（避开字形墨迹）在竖排下不生效。

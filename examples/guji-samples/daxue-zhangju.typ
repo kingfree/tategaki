@@ -130,9 +130,6 @@
     // 所以是**朱笔句读**（朱墨套印本的做法）。四庫本原文正文是白文，句读是编辑加的。
     punctuation: "judou",
     paper-color: white,
-    // 夹注已经改成「按段续排」（不需要 `note-par` 探针量本行剩余），关掉探针：
-    // 少一份 introspection，也避免 `layout` 探针在最后一页重排时把牌记再排一遍。
-    line-probe: false,
   )
 
   daxue-flow((

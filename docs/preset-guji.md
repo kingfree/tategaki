@@ -80,7 +80,7 @@ box(width:, height: 1em, baseline: 50%, place(top + left, dx:, dy:, …))
 
 | 函数 | 签名与默认值 | 依据 |
 |---|---|---|
-| `guji-book` | `guji-book(paper: "a5", font-size: 12pt, chars-per-line: 20, lines: 8, line-pitch: 1.8, font: guji-fonts, lang: "zh", region: "TW", punctuation: "none", punct-fix: false, judou-color: auto, frame: "double", frame-stroke: 1pt, frame-inner-stroke: 0.4pt, frame-gap: 1.5pt, frame-pad: 0pt, rules: true, rule-stroke: 0.4pt, rule-color: black, jiehang: auto, banxin: true, banxin-side: "auto", banxin-width: 1.5, title: none, volume: none, juan: none, page-numbering: "一", page-offset: 0, xiangbi: true, xiangbi-width: 0.3, yuwei: "double", yuwei-height: 0.9em, upper-ratio: 0.26, middle-ratio: 0.58, title-size: 0.8em, small-size: 0.55em, shuer: none, shuer-side: "auto", shuer-size: 0.5em, margin: auto, line-probe: true, ink: black, zhu: guji-zhu-default, paper-color: white, body)` | 版框 / 界行 / 版心各型见上表；`punctuation`: `"none"` 白文、`"modern"` 保留现代标点、`"judou"` 转成句读号；`zhu` 是批注 / 圈点 / 句读 / 校勘 / 侧线的默认朱色（朱墨套印）；`line-probe` 给每个段落装 `note-par` 探针（可断夹注靠它量「本行剩余」，与 `core.typ` 的 `book` 一致）；`page-offset` 只改**版心显示的页码**（显示值 = 页码 − page-offset，≤0 不显示）——**不要**用 `counter(page).update()` 调页码：计数器一动，奇偶页的版心侧 / 订口侧就翻，版框和正文会错位（实测正文压到版心上） |
+| `guji-book` | `guji-book(paper: "a5", font-size: 12pt, chars-per-line: 20, lines: 8, line-pitch: 1.8, font: guji-fonts, lang: "zh", region: "TW", punctuation: "none", punct-fix: false, judou-color: auto, frame: "double", frame-stroke: 1pt, frame-inner-stroke: 0.4pt, frame-gap: 1.5pt, frame-pad: 0pt, rules: true, rule-stroke: 0.4pt, rule-color: black, jiehang: auto, banxin: true, banxin-side: "auto", banxin-width: 1.5, title: none, volume: none, juan: none, page-numbering: "一", page-offset: 0, xiangbi: true, xiangbi-width: 0.3, yuwei: "double", yuwei-height: 0.9em, upper-ratio: 0.26, middle-ratio: 0.58, title-size: 0.8em, small-size: 0.55em, shuer: none, shuer-side: "auto", shuer-size: 0.5em, margin: auto, ink: black, zhu: guji-zhu-default, paper-color: white, body)` | 版框 / 界行 / 版心各型见上表；`punctuation`: `"none"` 白文、`"modern"` 保留现代标点、`"judou"` 转成句读号；`zhu` 是批注 / 圈点 / 句读 / 校勘 / 侧线的默认朱色（朱墨套印）；`page-offset` 只改**版心显示的页码**（显示值 = 页码 − page-offset，≤0 不显示）——**不要**用 `counter(page).update()` 调页码：计数器一动，奇偶页的版心侧 / 订口侧就翻，版框和正文会错位（实测正文压到版心上） |
 | `guji-geometry` | `guji-geometry(size: 12pt, chars-per-line: 20, lines: 8, line-pitch: 1.8, banxin-width: 1.5, frame-pad: 0pt, frame-gap: 1.5pt, page: (148mm, 210mm), banxin: true, banxin-side: "auto")` → `(pw, ph, size, pitch, lead, w, h, bw, pad, gap, frame-w, frame-h, banxin, banxin-side, margin)` | 天头约占余幅六成（`top = rest-v × 0.62`），版框水平居中、书口侧让出版心 |
 | `guji-frame-now` | `guji-frame-now(g, margin: auto, banxin: auto, banxin-side: auto)` → `(odd, ml, mr, side, n, xr, xl, bw, fx0, fx1, fy0, fy1, text-right, text-left, text-top, text-bottom)`；**只能在 `context` 里调用** | 右綴じ：奇数页订口在右、书口在左，版心在书口侧 |
 | `guji-page-bg` | `guji-page-bg(g, margin: none, frame: "double", …)` | 画在页面背景（横排坐标系，原点 = 页面左上角） |
@@ -207,8 +207,6 @@ box(width:, height: 1em, baseline: 50%, place(top + left, dx:, dy:, …))
     放得下不拆段时没有这个警告；本预设传 `bracket-box: true` 时不再报警告。
   - 拆段时 core 用 `linebreak(justify: true)` 断行，会把首行**拉伸对齐**——古籍预设里
     `justify: false` 是刻意的（列排不满时留白、不拉开字距），所以拆段的那一列字距会被拉开。
-  - 不要在文档里 `measure` 一个可断夹注：`inline-note(breakable: true)` 会 `note-counter.step()`，
-    被量过但没排进文档的夹注会让后面所有夹注的序号错位、退化成不可断。
 - **`punct-shift` / `guji-punct-shift` 会牺牲标点挤压**：`move` 是块级元素，行内用必须包进
   显式宽度的 `box`；被包住的标点就不再参与内核的 CLReq 挤压（行首 / 行末约物、连续约物）
   与禁则。要「挪字形又保留挤压」需要内核提供行内字形位移原语，目前没有。

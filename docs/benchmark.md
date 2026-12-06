@@ -30,7 +30,7 @@
 | 字体 | HaranoAjiMincho-Regular（typst 用 `--font-path`；LaTeX 用 `luatexja-fontspec` / pTeX 默认） |
 | 语料 | `corpus/neko.txt`：青空文库《吾輩は猫である》前 5 段 + 3 段人工压测串（禁则、约物、数字、拉丁字母） |
 
-LaTeX 侧的类选项、坑与实测细节见 `latex-baseline/SPEC.md`。
+LaTeX 侧的类选项、坑与实测细节见 `bench/latex/SPEC.md`。
 
 ## 2. 几何
 
@@ -41,7 +41,7 @@ LaTeX 侧的类选项、坑与实测细节见 `latex-baseline/SPEC.md`。
 | ltjtarticle + LuaLaTeX | 419.528 × 595.276 | [352.764, 85.000, 362.764, 245.000] | 17.0 | 18 / 18 / 13 | 44 | x[63.763, 362.764] y[75, 515.01] |
 | tarticle / utarticle | 419.53 × 595.28 | [352.764, 85.004, 362.764, 245.004] | 17.0 | 18 / 18 / 13 | 44 | x[63.764, 362.764] y[75.004, 515.004] |
 
-字面框由「字形 origin + 字体设计空间度量」计算（`latex-baseline/tools/measure_geometry.py`），
+字面框由「字形 origin + 字体设计空间度量」计算（`bench/latex/tools/measure_geometry.py`），
 不是 MuPDF 的布局框。
 
 ![第 1 页并排](figs/bench-p1-side-by-side.png)
@@ -157,14 +157,14 @@ typst 的计时含字体加载与 PDF 写出；LaTeX 的计时是命令行 `/usr
 ## 9. 复现
 
 ```bash
-# typst 侧（Windows）
-typst compile bench-neko-nowidow.typ bench-neko-nowidow.pdf --root <vertical-typesetting> --font-path <vertical-typesetting>/fonts
+# typst 侧（Windows，cwd = bench/typst）
+typst compile bench-neko-nowidow.typ bench-neko-nowidow.pdf --root ../.. --font-path ../fonts
 bash timing-typst.sh 5
 
-# LaTeX 侧（WSL，见 latex-baseline/SPEC.md）
+# LaTeX 侧（WSL，cwd = bench/latex，见 bench/latex/SPEC.md）
 bash tools/build.sh && bash tools/collect.sh a-jlreq-lualatex d-ltjtarticle-lualatex
 
-# 逐字对标（WSL，需要 python3-pymupdf）
+# 逐字对标（WSL，cwd = bench/typst，需要 python3-pymupdf）
 bash collect-typst.sh t-typst-nowidow bench-neko-nowidow.pdf
 python3 compare.py --typst t-typst-nowidow --json out/compare-nowidow.json
 python3 details.py t-typst-nowidow

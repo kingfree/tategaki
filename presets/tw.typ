@@ -21,7 +21,9 @@
 //! #tw-xian[孔子]#tw-zhuozhong[重要]，#tw-bopomofo("中文", "ㄓㄨㄥ ㄨㄣˊ")。
 //! ```
 
-#import "../core.typ": book, marginal, marginal-off, papers, punct-shift, side-note, emphasis-mark, tcy-rule, tcy, tcy-off, upright, side-line
+#import "../core.typ": book, book-mark, marginal-off, side-note, emphasis-mark, tcy-rule, tcy, tcy-off, upright, side-line, layout-geom, page-fore, regex-quote, plain-str, em-abs, inline-note-line
+#import "../marks.typ": as-note, heading-rule, quote-block, shuming-rule, xian-mark
+#import "../source.typ": source-marks
 
 // ─────────────────────────────────────────────────────────────────────────────
 // 字體
@@ -184,12 +186,6 @@
   jhenghei: tw-punct-shifts-for(tw-punct-ink.jhenghei),
 )
 
-/// 內部：把單個字符轉成安全的正則。
-#let tw-regex-quote(c) = {
-  let special = "\\.+*?()[]{}^$|"
-  if special.contains(c) { "\\" + c } else { c }
-}
-
 /// 標點位置校正的 show rule。用 `#show: tw-punct-shift.with(font: "noto")` 裝到作用域裡。
 ///
 /// 只動**點號**（`tw-punct-marks.stop`）與間隔號；引號、括號、書名號、破折號、刪節號、
@@ -227,7 +223,7 @@
   if keys.len() == 0 {
     body
   } else {
-    show regex(keys.map(tw-regex-quote).join("|")): it => context {
+    show regex(keys.map(regex-quote).join("|")): it => context {
       let d = shifts.at(it.text, default: none)
       if marginal-off.get() or d == none {
         it
@@ -279,30 +275,6 @@
   }
 }
 
-/// 內部：把 `str` 或純文字內容塊換成 `str`。
-///
-/// `core.typ` 的 `emphasis-mark` 與本預設的逐字簇盒子都靠 `str.clusters()` 逐字處理；
-/// 內容塊（`#tw-zhuozhong[重要]` 這種寫法）要先把純文字取出來，否則會退化成整塊一個符號。
-#let tw-str(body) = if type(body) == str { body } else { body.text }
-
-/// 內部：把相對長度（`em`）換成絕對長度——用 `measure` 量一個全角字的寬度。
-/// （typst 不允許「相對長度 ÷ 絕對長度」，所以要先這樣換算。）
-#let tw-em(len) = measure(text(size: len, [口])).width
-
-/// 內部：沿行方向的正弦波浪線（長度 `length`）。座標是轉置空間：x 沿行、y 向頁面左。
-/// `amp` / `period` 必須是絕對長度（用 `tw-em` 換算過）。
-#let tw-wave(length, amp: 0.4pt, period: 5pt, stroke: 0.5pt) = {
-  let n-period = calc.max(1, int(calc.round(length / period)))
-  let n = n-period * 12
-  let comps = (curve.move((0pt, amp)),)
-  for i in range(1, n + 1) {
-    let x = length * i / n
-    let y = amp + amp * calc.sin(2 * calc.pi * n-period * i / n)
-    comps.push(curve.line((x, y)))
-  }
-  curve(fill: none, stroke: stroke, ..comps)
-}
-
 /// 書名號甲式（波浪線，CLReq：U+FE4F ﹏；直排時在文字**左側**、右旋 90°）。
 ///
 /// 教育部《重訂標點符號手冊》：書名號甲式是波浪底線 ﹏﹏，乙式才是《》〈〉。
@@ -317,21 +289,13 @@
 ///
 /// 依據：CLReq 5.6.1（行間線在左）、CLReq A.5（﹏ 直排時右旋 90°）、
 /// 《重訂標點符號手冊》h12.htm（書名號甲式：﹏﹏）。
-#let tw-shuming(body, stroke: 0.5pt, gap: 0.12em, amp: 0.04em, period: 0.5em) = context {
-  let s = tw-str(body)
-  let cs = s.clusters()
-  let a = tw-em(amp)
-  let p = tw-em(period)
-  cs
-    .map(c => {
-      let m = measure(c)
-      box({
-        place(top + left, dy: m.height + gap, tw-wave(m.width, amp: a, period: p, stroke: stroke))
-        c
-      })
-    })
-    .join()
-}
+#let tw-shuming(body, stroke: 0.5pt, gap: 0.12em, amp: 0.04em, period: 0.5em) = book-mark(
+  body,
+  stroke: stroke,
+  gap: gap,
+  amp: amp,
+  period: period,
+)
 
 /// 著重號（CLReq 5.3.1：直排時在字**右**側，1/2 字號，與所標字符居中對齊）。
 ///
@@ -447,7 +411,7 @@
   if bs.len() == 0 {
     side-note(base, tw-bopomofo-reading(ss, tones: ts), kind: "group", size: size, side: "right", spread: true)
   } else {
-    let u = tw-em(size) / text.size // 注音符號字級相對基字的比例
+    let u = em-abs(size) / text.size // 注音符號字級相對基字的比例
     bs
       .enumerate()
       .map(((i, ch)) => {
@@ -641,7 +605,7 @@
 ///
 /// - `body`：縮寫（`str` 或純文字內容塊，如 `PC`、`DNA`）。
 #let tw-tcy-latin(body) = {
-  let cs = tw-str(body).clusters()
+  let cs = plain-str(body).clusters()
   cs.map(c => text(features: ("fwid",), c)).join()
 }
 
@@ -686,18 +650,36 @@
   margin: auto,
   title: none,
   header: auto,
+  // 奇數頁 / 偶數頁各自的書眉（中華書局本式：奇數頁篇名、偶數頁書名）；auto = 用 header。
+  header-odd: auto,
+  header-even: auto,
   footer: auto,
   page-offset: 0,
   header-side: "outer",
   number-side: "outer",
   font: tw-fonts,
-  punct: "noto",
+  // 內核現在會自己把臺灣體例的點號放到 em 盒正中（CLReq 2.1.2），而且保留禁則與
+  // 標點擠壓；`tw-punct-shift` 用 box + move 挪字形，會破壞這兩者，所以預設關掉。
+  // 需要舊行為（例如內核沒帶豎排標點校正時）才顯式傳 `punct: "noto"`。
+  punct: none,
   punct-style: "centered",
+  punct-adjust: "auto",
+  // 兩端對齊（CLReq 的行末調整）。嚴格字格版面（如台大本）傳 false：列內字距恆為 1em。
+  justify: true,
   tcy: true,
   tcy-digits: 3,
   tcy-min-digits: 2,
   tcy-gap: 0.25em,
   latin-gap: auto,
+  // 标题（`= ` 卷题 / 序题、`== ` 篇题）；台湾体例用仿宋
+  heading-size: 1.5em,
+  heading-sub-size: 1.2em,
+  heading-weight: "regular",
+  heading-font: ("FangSong", "Noto Serif CJK TC"),
+  heading-after: 1em,
+  // 书名号：默认不替换《…》（台湾体例保留书名号）
+  shuming: false,
+  shuming-color: auto,
   body,
 ) = {
   let pitch = if spread == "single" {
@@ -707,20 +689,32 @@
   } else {
     line-pitch
   }
-  let head = if header == none {
-    none
-  } else {
-    context {
-      marginal(content: if header == auto { title } else { header }, side: header-side, v: bottom, size: 0.8 * font-size)
-    }
-  }
-  let foot = if footer == none {
-    none
-  } else {
-    context {
-      marginal(content: if footer == auto { counter(page).display() } else { footer }, side: number-side, v: top, size: 0.8 * font-size)
-    }
-  }
+  // 書眉 / 頁碼畫在**頁面前景**裡（豎排），走 core 的 `page-fore`（`marginal-v` 引擎）。
+  // 不能用 typst 的 header / footer：內核只轉置正文流，頁眉區仍按頁面座標橫排，
+  // 書眉會被攤開在整頁寬上（實測）。
+  let g = layout-geom(
+    paper: paper,
+    font-size: font-size,
+    chars-per-line: chars-per-line,
+    lines: lines,
+    line-pitch: pitch,
+    margin: margin,
+  )
+  let fore = page-fore(
+    g,
+    title: title,
+    header: header,
+    header-odd: header-odd,
+    header-even: header-even,
+    header-side: header-side,
+    header-size: 0.8 * font-size,
+    number: true,
+    numbering: "1",
+    footer: footer,
+    number-side: number-side,
+    number-size: 0.8 * font-size,
+    page-offset: page-offset,
+  )
 
   show: book.with(
     preset: "tw",
@@ -730,9 +724,12 @@
     lines: lines,
     line-pitch: pitch,
     margin: margin,
-    header: head,
-    footer: foot,
+    header: none,
+    footer: none,
+    foreground: fore,
     page-offset: page-offset,
+    punct-adjust: punct-adjust,
+    justify: justify,
   )
   set text(font: font)
   // `tw-punct-shift(font: none)` 直接回傳 body，所以這裡無條件安裝（`show` 規則裝在 `if` 塊裡
@@ -745,5 +742,24 @@
     gap: if latin-gap == auto { tcy-gap } else { latin-gap },
   )
   show: tw-latin-gap.with(amount: latin-gap)
+  show heading: it => heading-rule(
+    it,
+    base: font-size,
+    size: heading-size,
+    sub-size: heading-sub-size,
+    weight: heading-weight,
+    font: heading-font,
+    after: heading-after,
+  )
+  show: shuming-rule.with(enable: shuming, color: shuming-color)
   body
 }
+
+// ───────────────────────── 源文档标记 ─────────────────────────
+
+/// 源文档标记：`#zhu` / `#yin` / `#u` 的实现（实例把它交给 `load-source`）。
+#let tw-marks(note-size: 0.75em, quote-cells: 3, xian-color: auto) = source-marks(
+  note: (b) => as-note(inline-note-line(b, size: note-size)),
+  quote: (b) => quote-block(b, cells: quote-cells),
+  xian: (b) => xian-mark(b, color: xian-color),
+)

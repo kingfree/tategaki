@@ -23,13 +23,16 @@
   assert-near-pt(vmeasure(underline[漢字]).at(0), 20, msg: "underline：沿行 = 2 字")
 
   // ── 基线位移（#super / #sub）──────────────────────────────────────────────
-  // 字号取字体的上标 / 下标度量（比正文小），位移不撑厚行。
+  // 字号取字体的上标 / 下标度量（比正文小，所以沿行长度变短），但**行厚钉在正文字号上**：
+  // 竖排的列距由正文字号决定，一行里只有上标 / 小注时不能把列挤窄（内核行为，2026-12 起）。
   let sup = vmeasure(super[2])
   measure-log("super", sup)
-  assert-true(sup.at(1) > 0 and sup.at(1) < 10, msg: "super：字号小于正文")
+  assert-true(sup.at(0) > 0 and sup.at(0) < 10, msg: "super：沿行长度小于正文（字号更小）")
+  assert-near-pt(sup.at(1), 10, msg: "super：行厚保持 1em")
   let sub = vmeasure(sub[2])
   measure-log("sub", sub)
-  assert-true(sub.at(1) > 0 and sub.at(1) < 10, msg: "sub：字号小于正文")
+  assert-true(sub.at(0) > 0 and sub.at(0) < 10, msg: "sub：沿行长度小于正文（字号更小）")
+  assert-near-pt(sub.at(1), 10, msg: "sub：行厚保持 1em")
 
   // 显式 baseline 位移不改变行厚。
   let shifted = vmeasure(text(baseline: -4pt)[字])

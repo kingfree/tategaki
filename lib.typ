@@ -21,9 +21,16 @@
 //! - `presets/tw.typ`：港台繁体（CLReq / 教育部标点手册）。
 //! - `presets/guji.typ`：古籍线装书版式。
 //! - `presets/zh.typ`：中华书局式繁体竖排（新編諸子集成）。
+//! - `generic.typ`：`tategaki` —— 把**任意横排文章**直接改竖排（默认按日语排版规定），
+//!   不需要选预设，也不会出现页面混乱 / 字体异常。
 
 #import "core.typ": *
+#import "marks.typ": *
+#import "toc.typ": *
+#import "source.typ": *
 #import "presets/ja.typ": *
 #import "presets/tw.typ": *
 #import "presets/guji.typ": *
 #import "presets/zh.typ": *
+#import "presets/heng.typ": *
+#import "generic.typ": *

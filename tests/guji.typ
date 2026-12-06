@@ -284,12 +284,6 @@
 
 // ── 9. 可断夹注（`breakable: true`）─────────────────────────────
 // 本列 20 格：15 字 + 注长 19 字（约 7 格）→ 放不下，拆成两段跨列；下一段仍在行送网格上。
-// （不要在文档里 `measure` 一个**可断**夹注：`inline-note(breakable: true)` 会
-// `note-counter.step()`，被量过但没排进文档的夹注会让后面所有夹注的序号错位、
-// 退化成不可断，还会让 introspection 不收敛——实测会出
-// 「document did not converge within five attempts」警告。）
-// 这一段要排在**页首**：`note-line-info` 取的是页面上第一个段落探针，如果页面上的第一段
-// 是无文本的 `#context {}` 块，量到的「本行剩余」会不稳（同样会不收敛）。
 #pagebreak()
 學而時習之不亦說乎有朋自遠方來#guji-jiazhu([蓋人之所同得而不可失者而為仁之本也], breakable: true)
 

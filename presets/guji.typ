@@ -39,23 +39,26 @@
 //
 // - `punct-shift` 一次给每个标点装一条 `show regex` 规则（`core.typ` 现在用 `regex-quote`
 //   转义，可用），但它包住的标点仍参与内核挤压；古籍要的是「点号不参与挤压、整格居中」，
-//   所以在本地重排（见 `guji-punct-shift`）。
+//   所以在本地重排（见 `core.typ` 的 `punct-shift`）。
 // - `inline-note` 默认把两小列各自 `align(center + top, …)`，两列不等长时短列会**居中**；
 //   古籍夹注要**齐头**（两小列同时起头），所以不可断的夹注在本地重排（见 `guji-jiazhu`）。
 //   `breakable: true` 时才转调 `inline-note(..., row-align: "start", breakable: true)`。
 //
 // 导入 `upright`（页面上正立，书影 / 返り点用）、`side-line`（行间线，侧线用）、
-// `inline-note` / `note-par`（可断夹注）。
+// `inline-note`（可断夹注）。
+#import "../marks.typ": as-note, circle-rule, gong, quote-block, shuming-rule, xian-mark
+#import "../source.typ": source-marks
+#import "../core.typ": inline-note, in-heading, split-heading, glyph-fallback, glyph-registry
 #import "../core.typ": (
   papers,
   split-2,
   upright,
   side-line,
   inline-note,
-  note-par,
   kinsoku-no-start,
   kinsoku-no-end,
   title-inline,
+  punct-shift,
 )
 
 // ───────────────────────── 颜色 ─────────────────────────
@@ -754,12 +757,19 @@
           // 版心侧 / 订口侧就跟着翻，版框和正文会错位（实测正文压到版心上）。
           // 只改**显示**的数：显示值 = 页码 − page-offset，≤0 时不显示。
           let p = counter(page).get().first()
-          if page-offset == 0 {
+          // `auto`：前置页结束处有 `front-end` 标记，正文页码从 1 起。
+          let off = if page-offset == auto {
+            let hits = query(<tategaki-front-end>)
+            if hits.len() == 0 { 0 } else { hits.first().location().page() - 1 }
+          } else {
+            page-offset
+          }
+          if off == 0 {
             counter(page).display(page-numbering)
-          } else if p <= page-offset {
+          } else if p <= off {
             none
           } else {
-            numbering(page-numbering, p - page-offset)
+            numbering(page-numbering, p - off)
           }
         },
         xiangbi: xiangbi,
@@ -798,39 +808,11 @@
   "！": (-0.5, -0.5),
 )
 
-/// 标点位置校正（本地实现，替代 `core.typ` 的 `punct-shift`）。
+/// 标点位置校正直接用 `core.typ` 的 `punct-shift`。
 ///
-/// `core.typ` 的版本给每个标点装一条 `show regex` 规则（用 `regex-quote` 转义），但包住的
-/// 标点仍参与内核的行首行末 / 连续约物挤压；古籍要的是「点号不参与挤压、整格居中」，
-/// 所以这里改成「一次正则 + 查表」。
-///
-/// 另外两个坑：
-///
-/// - 裸的 `move` 在竖排行内会被当成**块级**元素，标点会被挤到下一列（实测：一个
-///   裸 `move` 会另起一列）。所以必须包进 `box`。
-/// - 包进 `box` 之后，盒内那一行的**行末标点会被内核压缩**（实测 advance 从 1em
-///   变成 0.5em），后面的字会整体上移半格。所以盒宽要显式写成标点的自然宽度。
-///
-/// 代价：被包住的标点不再参与内核的 CLReq 标点挤压与禁则（行首/行末约物处理）。
-///
-/// - `shifts`：字典，键是单个字符，值是 `(dx, dy)`，单位 em（转置空间）。
-/// - `body`：作用域内剩余内容。
-#let guji-punct-shift(shifts, body) = {
-  let keys = shifts.keys().join()
-  if keys == "" {
-    body
-  } else {
-    show regex("[" + keys + "]"): it => context {
-      let d = shifts.at(it.text, default: none)
-      if d == none {
-        it
-      } else {
-        box(width: measure(it).width, move(dx: d.at(0) * 1em, dy: d.at(1) * 1em, it))
-      }
-    }
-    body
-  }
-}
+/// 旧版本地实现用**未转义**的字符类 `"[" + keys + "]"`，键里含 `]` / `^` / `-` 时
+/// 正则会破；core 的版本用 `regex-quote` 转义后的交替式。两者的行内实现（`box` + `move`）
+/// 完全相同，代价也一样：被包住的标点不再参与内核的标点挤压与禁则。
 
 // ───────────────────────── 句读 ─────────────────────────
 
@@ -846,10 +828,15 @@
 /// - `kind`：`"circle"` 句号（小圈）／`"dot"` 读号（小点）。
 /// - `size`：圈的外径（默认 0.32em）；读号的半径是它的 0.34 倍。
 /// - `color` / `stroke`：颜色与圈线粗。`color: auto` 时读 `guji-book` 的朱色。
-#let guji-judou-mark(kind: "circle", size: 0.32em, color: auto, stroke: 0.045em) = guji-cell(
-  width: 0pt,
-  dx: -0.15em - size / 2,
-  dy: 0.20em - size / 2,
+#let guji-judou-mark(
+  kind: "circle",
+  size: 0.32em,
+  color: auto,
+  stroke: 0.045em,
+  cell: 9,
+  box: "inner",
+  shift: -1,
+) = gong(
   context {
     let c = guji-resolve-zhu(color)
     if kind == "dot" {
@@ -858,6 +845,10 @@
       circle(radius: size / 2, stroke: stroke + c)
     }
   },
+  cell: cell,
+  box: box,
+  size: size,
+  shift: shift,
 )
 
 /// 句读：把现代标点换成传统句读号（句＝小圈，读＝小点），落在上一字右下，不占整格。
@@ -923,9 +914,9 @@
 ///   下一列，行末留白（需要「跨列续注」用 `guji-jiazhu-xu` 显式拆成两块）。
 ///   `true` 时转调 `core.typ` 的 `inline-note(..., row-align: "start", breakable: true)`：
 ///   放不下时第一段（带开括弧）排在本列末尾、其余各段从下一列列首接着排，跨页由流式
-///   布局自然处理。**只对 `str` / `(str, str)` 生效**（带格式的 content 退化成不可断），
-///   需要 `guji-book` 装上 `note-par` 探针（默认 `line-probe: true`）；同一段里可断夹注
-///   建议不超过 3 个（typst 最多迭代 5 轮 introspection）。
+///   布局自然处理。**只对 `str` / `(str, str)` 生效**（带格式的 content 退化成不可断）。
+///   可断切段用 `layout()` 直接量「本行剩余」，不需要探针、不需要全文档 `query`、
+///   也不需要多轮 introspection 收敛，所以同一段里可断夹注的个数不再受限。
 ///
 /// 夹注的长度不是整数格（两小列各 n 字时长度 = 2 + ⌈n/2⌉ × 0.5 格），夹注之后的正文会
 /// 跟着偏移——这是刻本夹注的真实样子。
@@ -2008,11 +1999,23 @@
 /// - `shuer` / `shuer-side` / `shuer-size`：每页都画的书耳（`guji-shuer` 只画本页）。
 /// - `margin`：`auto` 或 `(top:, bottom:, inside:, outside:)`；`inside` 是订口。
 ///   **必须传 `auto`**（或与 `guji-geometry` 算出的值一致），否则版框与正文会错位。
-/// - `line-probe`：是否给每个段落装上 `note-par` 探针（可断夹注 `guji-jiazhu(breakable: true)`
-///   靠它量「本行剩余」）。默认 `true`，与 `core.typ` 的 `book` 一致；不需要可断夹注时
-///   关掉可以省掉每段一个 `metadata`。
 /// - `ink` / `zhu` / `paper-color`：墨色、朱色（批注 / 圈点 / 句读 / 校勘 / 侧线的默认色）、
 ///   纸色。`paper-color` 设成 `none` 时页面透明（叠在别的稿子上用），但 PNG 预览会整页发黑。
+/// 标题规则（刻本）：标题走 `guji-text` 装盒，**列厚是行送的整数倍**，字格不错位。
+#let guji-heading-rule(it, base: 12pt, size: 1.3em, sub-size: 1.15em, after: 0.5em, indent: 0) = {
+  let (t, rest) = split-heading(it.body)
+  let d = it.at("depth", default: 1)
+  let sz = if d <= 1 { size } else { sub-size }
+  text(size: base, {
+    if indent > 0 { guji-taitou(kind: "space", n: indent) }
+    guji-text(t, size: sz)
+    box(width: after, height: 0pt)
+    in-heading.update(true)
+    rest
+    in-heading.update(false)
+  })
+}
+
 #let guji-book(
   paper: "a5",
   font-size: 12pt,
@@ -2054,7 +2057,6 @@
   shuer-side: "auto",
   shuer-size: 0.5em,
   margin: auto,
-  line-probe: true,
   ink: black,
   zhu: guji-zhu-default,
   paper-color: white,
@@ -2224,6 +2226,8 @@
     region: region,
     size: font-size,
     dir: ttb,
+    // 刻本没有标点挤压：全角标点一律整格。
+    punct-adjust: "solid",
     fill: ink,
   )
   // par(spacing) 是段间「总」间距，设成与 leading 相等即「段间也是同样的行送」。
@@ -2235,9 +2239,13 @@
     spacing: g.lead,
     first-line-indent: 0pt,
   )
-  // 可断夹注（`guji-jiazhu(breakable: true)`）靠 `note-par` 探针量「本行剩余」；
-  // 不装就退化成不可断（与 `core.typ` 的 `book` 一致）。
-  show par: if line-probe { note-par } else { it => it }
+
+  // 标题（`= ` 卷题 / `== ` 篇题）与书名号 / 圈号：都装在标点模式之前。
+  show heading: it => guji-heading-rule(it, base: font-size)
+  show: shuming-rule.with(enable: true, color: zhu)
+  show: circle-rule.with(color: zhu)
+  // 缺字矢量回退（私用区异体字）
+  show: glyph-fallback.with(registry: glyph-registry)
 
   // 标点模式。`show` 规则只作用于**同一个块内**后续的内容：装在 `if` 块里（块内没有后续
   // 内容）不会外泄——旧实现就是这样写的，三个模式全都没生效。所以 `body` 要放在各自的块里。
@@ -2249,9 +2257,57 @@
     body
   } else if punct-fix {
     // 兜底：字体确实没被内核旋转时，把点号挪到右上（见 guji-punct-shifts）。
-    show: guji-punct-shift.with(guji-punct-shifts)
+    show: punct-shift.with(guji-punct-shifts)
     body
   } else {
     body
   }
 }
+
+// ───────────────────────── 源文档标记 ─────────────────────────
+
+/// 源文档标记：`#zhu` / `#yin` / `#u` 的实现。
+///
+/// - `note-size`：夹注字号（两小列各占半格）。
+/// - `note-bracket`：夹注首尾括弧；刻本默认不加。
+/// - 夹注两小列**居中**（`row-align: "center"`），放不下时按 `layout()` 切到下一列。
+/// - `xian-color`：专名号颜色，默认与句读同色（朱）。
+#let guji-marks(
+  note-size: 0.5em,
+  note-bracket: none,
+  quote-cells: 3,
+  xian-color: guji-zhu-default,
+) = source-marks(
+  note: (b) => as-note({
+    // 纯文字注：两小列**居中**、放不下时按 `layout()` 切到下一列；
+    // 带行内标记（专名号等）的注：按字组切成两小列，整块不拆。
+    let s = if type(b) == str {
+      b
+    } else if type(b) == content and b.has("text") {
+      b.text
+    } else {
+      none
+    }
+    if s != none {
+      inline-note(
+        s,
+        size: note-size,
+        bracket: note-bracket,
+        breakable: true,
+        row-align: "center",
+      )
+    } else {
+      // 带行内标记（专名号等）的注：按字组切分，既可断到下一列，又保留标记。
+      inline-note(
+        b,
+        size: note-size,
+        bracket: note-bracket,
+        breakable: true,
+        row-align: "center",
+        units: guji-atoms(b).map(g => g.join()),
+      )
+    }
+  }),
+  quote: (b) => quote-block(b, cells: quote-cells),
+  xian: (b) => xian-mark(b, color: xian-color),
+)

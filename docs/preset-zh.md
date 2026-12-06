@@ -2,20 +2,20 @@
 
 > 目标版面：《四書章句集注》（中华书局，「新編諸子集成」）扫描本。
 > 与 `guji`（刻本）的区别：**没有版框、界行、版心、朱笔句读**，是现代排印本的干净版面，
-> 但保留**双行小字夹注**、章旨低格、章题接章旨这些传统结构。
+> 但保留**单行小注**、章旨低格、章题接章旨这些传统结构。
 
 ## 版面参数（从扫描本逐页量出来的比例）
 
 | 项 | 值 | 依据 |
 |---|---|---|
 | 开本 | 140 × 203 mm（大 32 开，`papers.d32`） | 扫描页宽高比 0.681，与 140/203 = 0.690 最接近 |
-| 正文 | 11pt，每列 44 字 × 17 列，行送 1.56 | 列距/页宽 4.4%、字距/页高 1.95% |
+| 正文 | 11pt，每列 41 字 × 17 列，行送 1.55（扫描本量得；实现默认 44 字 / 行送 1.56，见下表 `zh-book`） | 列距/页宽 4.4%、字距/页高 1.95% |
 | 版心 | 约 105 × 171 mm，天地各 ~15 mm | 天头/地脚按 `book` 的 0.48/0.52 公式 |
-| 注 | 0.5em 双行小字，无括号 | 与经文的字高比 0.5 |
+| 注 | **0.75em 单行小注**，无括号、不缩进、同列续排 | 实测注/正文墨高 136/180 = 0.757、步进 153/202 = 0.757 |
 | 章题 | 1.35em，紧跟的注与正文接在同一列 | 「大學章句」下直接是小字注 |
 | 章旨 | 与经文同字号，另起一列、低 2 格 | 「右經一章……」的排法 |
 | 章题（章末小题） | 接章旨后、不缩进 | 「右傳之首章。釋明明德。」 |
-| 书眉 | 竖排、天头小口；偶页书名、奇页篇名 | 扫描本天头外侧的竖排小字 |
+| 书眉 | 竖排、天头小口；偶页书名、奇页篇名 | 扫描本 p24/p30 奇页在左、p45 偶页在右 |
 | 页码 | 竖排汉字、地脚小口 | 「一」「二」…… |
 | 标点 | 大陆直排位置（点号在字面右上） | `book(preset: "cn")` |
 
@@ -23,10 +23,12 @@
 
 | 函数 | 签名 | 说明 |
 |---|---|---|
-| `zh-book` | `zh-book(paper: "d32", font-size: 11pt, chars-per-line: 44, lines: 17, line-pitch: 1.56, font: zh-fonts, title: none, header-odd: auto, header-even: auto, number: true, numbering: "一", margin: auto, body)` | 书籍模板；书眉 / 页码画在**页面前景**（竖排小字，见下） |
+| `zh-book` | `zh-book(paper: "d32", font-size: 11pt, chars-per-line: 44, lines: 17, line-pitch: 1.56, font: zh-fonts, title: none, header-odd: auto, header-even: auto, number: true, numbering: "一", page-offset: 0, margin: auto, justify: false, punct-adjust: "solid", body)` | 书籍模板；书眉 / 页码画在**页面前景**（竖排小字，见下）。默认严格字格：`justify: false` + `punct-adjust: "solid"` |
 | `zh-heading` | `zh-heading(body, size: 1.35em, fill: auto)` | 章题：逐字 1em 厚盒、字形向行间溢出，**列距不变**；行内返回，注可紧跟 |
-| `zh-note` | `zh-note(body, size: 0.5em, fill: black)` | 双行小字夹注（不可断盒） |
-| `zh-note-xu` | `zh-note-xu(body, cells: auto, first-cells: auto, rows: auto, size: 0.5em, fill: black)` | 跨列续注：按**格子**切段（`first-cells` = 本列剩余格数），排满一列自然落到下一列 |
+| `zh-note-line` | `zh-note-line(body, size: 0.75em, fill: auto)` | **单行小注**（中华书局本 / 台大本的集注版式）：文本流实现，禁则与标点挤压由内核负责 |
+| `zh-shuming` | `zh-shuming(body, stroke: 0.5pt, gap: 0.12em, amp: 0.04em, period: 0.5em)` | 书名号甲式（左侧波浪线），逐字簇一个盒子、可跨列断开。转调 `core.book-mark` |
+| `zh-xian` | `zh-xian(body, stroke: 0.5pt, gap: 0.12em)` | 专名号（左侧直线）。转调 `core.side-line(side: "left")` |
+| `zh-note` / `zh-note-xu` | `zh-note(body, size: 0.5em, fill: black)` / `zh-note-xu(body, cells: auto, first-cells: auto, rows: auto, size: 0.5em, fill: black)` | 双行小字夹注（**刻本体例**，见 `guji` 预设）；排印本用 `zh-note-line` |
 | `zh-indent` | `zh-indent(n)` | `n` 格空白（零高盒子；行首 `h()` 会被吃掉） |
 | `zh-zhi` | `zh-zhi(body, indent: 2)` | 章旨：换列 + 低 2 格 |
 | `zh-fonts` | 繁体宋体候选链 | Noto Serif CJK TC 优先 |
@@ -37,6 +39,9 @@
 压成零宽（实测字全叠在一起）。页面前景里 `rotate(90deg, reflow: true, text(dir: ttb, …))`
 才是页面上的正立竖排（实测）；`core.book` 现在有 `foreground:` 参数专门给这种情况用。
 
+`core.marginal-v` 是这套的通用版（ja / tw 用它）。它**只用 `place`**、不包 100% 高的
+`block`：页面前景里放两个 100% 高的块会让整个前景溢出，实测两个块都不渲染。
+
 ## 段落 / 文本类型（《四書章句集注》的划分）
 
 | 类型 | 含义 | 版式 |
@@ -45,13 +50,24 @@
 | `J` | 經文 / 朱子章句 | 1em，连排不缩进 |
 | `T` | 章题（`釋明明德。`） | 1em，接在章旨后、不缩进 |
 | `S` | 章旨（`右經一章……`） | 1em，另起一列、低 2 格 |
-| `Z` | 集注 | 0.5em 双行，按本列剩余格数切段 |
+| `Z` | 集注 | **0.75em 单行小注**，同列续排、不缩进、不加括号 |
 | 篇名 | 「大學章句」 | 1.35em，后面紧跟注 |
+
+## 书名号 / 专名号的体例（参考本核对结果）
+
+- 中华书局本**只在个别校勘记里**给书名加甲式书名号（左侧波浪线）——已核对 1 处：
+  中庸 p19「**論語**無能字。」的「論語」。同一本里「史記作『無』是也」（論語 p59）
+  **没有**标，正文 / 集注散文里的「詩」「書」「中庸」「大學」也一律不标。
+- 台大本**完全不用**书名号。
+- 两本都**不用专名号**。
+
+参考本自身并不一致，没有可复现的规则，所以 `zh-book` **不装任何自动规则**；
+`zh-shuming` / `zh-xian` 是需要时手动标注的能力。
 
 ## 已知局限
 
-- 双行夹注跨列切段靠**调用方按格子记账**（中华书局本是严格字格版面）；正文里混入半角字、
-  縦中横等会改变前进量的元素时，记账会和内核的实际断列错开。
 - 书眉 / 页码的位置是 `zh-book` 里按页边距算的；换 `margin` 时它们也跟着算，但书眉过长
   会伸到天头以外（参考本的书眉都很短）。
 - 字体链只是候选：`Noto Serif CJK TC` 在 `fonts-local/` 里才找得到，否则回退到宋体。
+- 台大本的注块整体比正文块低约 2 格（所有注列一致）；本预设按中华书局本「同列流续排、
+  不缩进」实现，这个差异没有做。

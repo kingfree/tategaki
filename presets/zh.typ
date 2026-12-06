@@ -20,14 +20,43 @@
 //! #show: zh-book.with(title: [四書章句集注], header-odd: [大學章句])
 //! #zh-heading[大學章句]#zh-note[大，舊音泰，今讀如字。]子程子曰……
 //! ```
-#import "../core.typ": book, marginal, papers, title-inline
+#import "../core.typ": book, book-mark, layout-geom, number-fmt, page-fore, side-line, title-inline, inline-note-line
+#import "../marks.typ": as-note, circle-rule, heading-rule, quote-block, shuming-rule, xian-mark
+#import "../source.typ": source-marks
 #import "guji.typ": guji-jiazhu, guji-jiazhu-xu
 
 // 
 umbering 是 typst 内建函数，但 zh-book 的参数也叫 
 umbering（字符串）会把它遮住，
-// 所以先在文件作用域存一份别名。
-#let number-fmt = numbering
+// 别名 `number-fmt` 统一由 `core.typ` 提供，预设不再各存一份。
+// `number-fmt` 由 `core.typ` 提供。
+
+/// 汉字**位值**页码：47 → 「四七」、201 → 「二〇一」、8 → 「八」。
+///
+/// 中华书局本（以及台大本）正文与目录的页码都是位值写法，不是「四十七」。
+///
+/// 转调内核的汉字位值数字样式（计数符号 `〇`）：逐位映射由内核负责，这里只做薄包装。
+#let cn-pos(n) = numbering("〇", n)
+
+/// zh-book 的版心几何，供目录两栏等**页面前景**排版用。
+///
+/// 直接转调 `core.layout-geom`（唯一的几何来源）。返回
+/// `(pw, ph, m, size, lead, pitch, line-length, block-extent, chars-per-line, lines)`。
+#let zh-geometry(
+  paper: "d32",
+  font-size: 11pt,
+  chars-per-line: 44,
+  lines: 17,
+  line-pitch: 1.56,
+  margin: auto,
+) = layout-geom(
+  paper: paper,
+  font-size: font-size,
+  chars-per-line: chars-per-line,
+  lines: lines,
+  line-pitch: line-pitch,
+  margin: margin,
+)
 
 // ───────────────────────── 字体 ─────────────────────────
 
@@ -46,7 +75,16 @@ umbering（字符串）会把它遮住，
 /// 章题：字号放大但**列距不变**（逐字 1em 厚盒、字形向行间对称溢出），行内返回，
 /// 所以「章题后紧跟的注 / 正文」能接在同一列——中华书局本就是这样：
 /// 「大學章句」下面紧接着小字「大，舊音泰，今讀如字。」，再下面才是經文。
-#let zh-heading(body, size: 1.35em, fill: auto) = title-inline(body, size: size, fill: fill)
+///
+/// 中华书局本里**篇题 / 序题是加粗的**（「大學章句」「大學章句序」「中庸章句」……），
+/// 而章旨（「右傳之三章。」）与章题（「釋止於至善。」）与正文同重、不加粗。所以
+/// `weight` 默认 `"bold"`，要同重时传 `weight: auto`。
+#let zh-heading(body, size: 1.35em, fill: auto, weight: "bold") = title-inline(
+  body,
+  size: size,
+  fill: fill,
+  weight: weight,
+)
 
 /// 注（双行小字夹注）：0.5em、两小列、无括号。整条注是一块不可断的行内盒，
 /// 一列排不下会整块移到下一列；需要跨列续排用 `zh-note-xu`。
@@ -75,8 +113,61 @@ umbering（字符串）会把它遮住，
   bracket: false,
 )
 
+/// 单行小注（中华书局本 / 台大本的集注版式）：小字沿本列继续排，不占额外列宽。
+///
+/// 参考本实测（中华书局 p21、p25；台大 p31、p60）：集注是**单行小注**——注文自成
+/// 一列（列距与正文相同），字号约 0.73–0.76em，**不缩进**、不加括号，和经文在同一个
+/// 列流里续排；标点占整格。所以这里用 `inline-note-line`（文本流，保留禁则与标点挤压），
+/// 而不是 `zh-note` / `zh-note-xu` 的双行夹注（那是刻本体例，见 `guji` 预设）。
+///
+/// - `body`：注文。
+/// - `size`：注文字号（相对正文），默认 0.75em。
+/// - `fill`：颜色，默认继承。
+#let zh-note-line(body, size: 0.75em, fill: auto) = inline-note-line(body, size: size, fill: fill)
+
+// ───────────────────────── 行间线：书名号 / 专名号 ─────────────────────────
+//
+// 中华书局点校本在**校勘记**里引书名时用甲式书名号（波浪线，例：中庸 p19「論語無能字」
+// 的「論語」左侧一条波浪线），正文与集注散文里不标；台大本完全不用书名号。两本都
+// **不用专名号**。所以这两个函数是「需要时手动标注」的能力，默认不装任何自动规则。
+
+/// 书名号甲式（波浪线 `﹏`）：直排时画在文字**左侧**，逐字簇一个盒子、可跨列断开。
+/// 详见 `core.typ` 的 `book-mark`。
+#let zh-shuming(body, stroke: 0.5pt, gap: 0.12em, amp: 0.04em, period: 0.5em) = book-mark(
+  body,
+  stroke: stroke,
+  gap: gap,
+  amp: amp,
+  period: period,
+)
+
+/// 专名号（直线）：直排时画在文字**左侧**（CLReq 5.6.1）。
+#let zh-xian(body, stroke: 0.5pt, gap: 0.12em) = side-line(
+  body,
+  side: "left",
+  stroke: stroke,
+  offset: gap,
+)
+
 /// 列内缩进：`n` 格空白。**必须用零高盒子**——行首的 `h()` 会被行分割器吃掉。
 #let zh-indent(n) = box(width: n * 1em, height: 0pt)
+
+/// 源文档标记：`#zhu` / `#yin` / `#u` 的实现（实例把它交给 `load-source`）。
+///
+/// - `note-size`：集注字号（单行小注）。
+/// - `quote-cells`：`#yin` 引文单元整段低几格。
+/// - `xian-color` / `xian-side` / `xian-stroke`：专名号的颜色 / 侧别 / 线型。
+#let zh-marks(
+  note-size: 0.75em,
+  quote-cells: 3,
+  xian-color: auto,
+  xian-side: "left",
+  xian-stroke: 0.5pt,
+) = source-marks(
+  note: (b) => as-note(zh-note-line(b, size: note-size)),
+  quote: (b) => quote-block(b, cells: quote-cells),
+  xian: (b) => xian-mark(b, side: xian-side, stroke: xian-stroke, color: xian-color),
+)
 
 /// 章旨（「右經一章……」「右傳之N章……」）：另起一列、低 2 格、与經文同字号。
 ///
@@ -115,58 +206,51 @@ umbering（字符串）会把它遮住，
   numbering: "一",
   page-offset: 0,
   margin: auto,
+  // 額外的页面前景內容（與書眉 / 页碼同一層，頁面座標）。目錄的上下兩欄用它畫。
+  foreground-extra: none,
+  // 嚴格字格：不做兩端對齊的拉伸（實測 justify: true 會把字距拉到 1.12em）。
+  justify: false,
+  // 半角標點：中華書局本實測（逐像素）——「，」佔半格、點號在半格內；「：」+「「」
+  // 合佔一格（各半格）；「」」「「」各半格；句末「。」「！」「？」仍佔整格。
+  // 內核 `punct-adjust: "half"` 給的正是這個（`auto` / `grid` / `solid` 都不給固定半角；
+  // 字體 `hwid` 特性會連帶影響全角括號與全角拉丁，且不處理句末二分アキ）。
+  // 禁則（列首不排收尾標點）仍由內核的行分割器負責。
+  punct-adjust: "half",
+  // 标题（`= ` 卷题 / 序题、`== ` 篇题）
+  heading-size: 1.7em,
+  heading-sub-size: 1.2em,
+  heading-weight: "bold",
+  heading-font: none,
+  heading-after: 1em,
+  // 书名号：源文里的《…》换成甲式波浪线（zh 预设默认替换）
+  shuming: true,
+  shuming-color: auto,
   body,
 ) = {
-  let (pw, ph) = papers.at(paper)
-  let leading = line-pitch * font-size - font-size
-  let line-length = chars-per-line * font-size
-  let block-extent = lines * line-pitch * font-size - (line-pitch - 1) * font-size
-  // 与 `book` 的 auto 页边距公式一致（书眉 / 页码画在页面前景，要自己算版心位置）。
-  let m = if margin == auto {
-    let rest-v = ph * 1mm - line-length
-    let rest-h = pw * 1mm - block-extent
-    (
-      top: rest-v * 0.48,
-      bottom: rest-v * 0.52,
-      inside: rest-h * 0.53,
-      outside: rest-h * 0.47,
-    )
-  } else {
-    margin
-  }
-  let has-head = title != none or header-odd != auto or header-even != auto
-  // 书眉 / 页码：竖排、贴天头 / 地脚的小口侧。
-  //
-  // 为什么画在**页面前景**而不是 typst 的 header/footer：竖排书眉是「竖排的字」，
-  // 而页眉区域是横排的——`text(dir: ttb)` 塞进行内会被压成零宽（字叠在一起）。
-  // 前景里 `rotate(90deg, text(dir: ttb, …))` 才是页面上的正立竖排（实测）。
-  let fore = context {
-    let p = counter(page).get().first()
-    let odd = calc.odd(p)
-    let ml = if odd { m.outside } else { m.inside }
-    let mr = if odd { m.inside } else { m.outside }
-    let vtext(s) = rotate(90deg, reflow: true, text(dir: ttb, size: 0.78 * font-size, s))
-    let head = if odd {
-      if header-odd == auto { title } else { header-odd }
-    } else {
-      if header-even == auto { title } else { header-even }
-    }
-    // 小口侧：右綴じ时奇数页在左、偶数页在右；书眉 / 页码落在**页边**里，不压正文。
-    let x = if odd { ml / 2 - 0.4 * font-size } else { pw * 1mm - mr / 2 - 0.4 * font-size }
-    block(width: 100%, height: 100%, {
-      if has-head and head != none {
-        place(top + left, dx: x, dy: 7mm, vtext(head))
-      }
-      if number {
-        place(
-          top + left,
-          dx: x,
-          dy: ph * 1mm - 16mm,
-          vtext(if page-offset == 0 { counter(page).display(numbering) } else { number-fmt(numbering, p - page-offset) }),
-        )
-      }
-    })
-  }
+  let g = layout-geom(
+    paper: paper,
+    font-size: font-size,
+    chars-per-line: chars-per-line,
+    lines: lines,
+    line-pitch: line-pitch,
+    margin: margin,
+  )
+  // 书眉 / 页码：竖排、贴天头 / 地脚的小口侧，走 core 的 `page-fore`（`marginal-v` 引擎）。
+  // 中华书局本的书眉 / 页码位置是**绝对值**（7mm / ph−16mm），所以用 `dy` 覆盖默认比例。
+  let fore = page-fore(
+    g,
+    title: title,
+    header-odd: header-odd,
+    header-even: header-even,
+    header-size: 0.78 * font-size,
+    header-dy: 7mm,
+    number: number,
+    numbering: numbering,
+    number-size: 0.78 * font-size,
+    number-dy: g.ph - 16mm,
+    page-offset: page-offset,
+    extra: foreground-extra,
+  )
   show: book.with(
     preset: "cn",
     paper: paper,
@@ -177,8 +261,20 @@ umbering（字符串）会把它遮住，
     margin: margin,
     foreground: fore,
     footer: none,
+    punct-adjust: punct-adjust,
+    justify: justify,
   )
   // `set` 只作用于同一个块内后续内容，所以放在 `book` 的 body 前面即可。
   set text(font: font)
+  show heading: it => heading-rule(
+    it,
+    base: font-size,
+    size: heading-size,
+    sub-size: heading-sub-size,
+    weight: heading-weight,
+    font: heading-font,
+    after: heading-after,
+  )
+  show: shuming-rule.with(enable: shuming, color: shuming-color)
   body
 }
