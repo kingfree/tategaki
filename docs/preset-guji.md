@@ -94,7 +94,7 @@ box(width:, height: 1em, baseline: 50%, place(top + left, dx:, dy:, …))
 |---|---|---|
 | `guji-cell` | `guji-cell(width: 0pt, dx: 0pt, dy: 0pt, body)` | 行内盒底座（1em 厚、`baseline: 50%`） |
 | `guji-heading` | `guji-heading(body, size: 1.3em, indent: 0, fill: auto)` | 卷端题名 / 章节标题，**行内**（不换列、列距不变）：逐字装进 1em 厚的盒子，字形只向两侧行间各溢出 (size−1em)/2。直接写 `text(size: 1.3em, …)` 时字形是左齐溢出、全挤到右边压进版心（实测字面框比 1em 宽 0.3em）。行内返回，所以「标题后紧跟的夹注」可以直接接在标题下面同一列 |
-| `guji-jiazhu` | `guji-jiazhu(right, ..rest)`；`size: 0.5em`、`fill: black`、`bracket: true`（`true` / `false` / `none` / `"open"` / `"close"` / `(open:, close:)`）、`breakable: false` | 夹注：两小列齐头并排、括弧 2 倍注文字号；传统双行夹注**不带括号**（严耕望《治史经验谈》：括号是后来排印加的）。`breakable: true` 时转调 `core.typ` 的 `inline-note(..., row-align: "start", breakable: true)`：放不下时第一段（带开括弧）排在本列末尾，其余从下一列列首接着排 |
+| `guji-jiazhu` | `guji-jiazhu(right, ..rest)`；`size: 0.5em`、`fill: black`、`bracket: true`（`true` / `false` / `none` / `"open"` / `"close"` / `(open:, close:)`）、`breakable: false` | 夹注：两小列齐头并排、括弧 2 倍注文字号；传统双行夹注**不带括号**（严耕望《治史经验谈》：括号是后来排印加的）。`breakable: true` 时转调 `core.typ` 的 `inline-note(..., row-align: "start", breakable: true)`：注按格切成若干不可断的格、格间不加粘连，由行分割器断行——放得下的格紧跟前字排在本列，放不下的排满本列再换列（不切段、不另起一列） |
 | `guji-jiazhu-xu` | `guji-jiazhu-xu(body, rows: auto, cells: auto, first-cells: auto, size: 0.5em, bracket: true, fill: black)` | 跨列续注：把长注切成**内部平衡**的双行小注块（右小列 = 前一半、左小列 = 后一半）。读法是「右列自上而下、再左列」，所以段必须内部平衡，不能让内核在行间断。**`cells` / `first-cells` 是按格子切**：`first-cells` = 本列剩余几格（第一段），`cells` = 之后每段几格（一般 = 每列格数）；排满一列就自然落到下一列列首，段间**不插 `linebreak`**（插了会在排满的列后多空一列）。旧接口 `rows`（每段 `rows` 行 = `2×rows` 字 = `rows/2` 格）保留，但不知道本列剩余格数，只能强制换列、会留白 |
 | `guji-judou-mark` | `guji-judou-mark(kind: "circle", size: 0.32em, color: auto, stroke: 0.045em)` | 句读号：落在上一字右下（沿行上 0.15em、右格线内 0.20em），零宽 |
 | `guji-judou` | `guji-judou(body, color: auto, size: 0.32em, drop: true)` | 句读模式（可当 show 规则）：句＝小圈、读＝小点。`guji-book(punctuation: "judou")` 会把它同时装到**夹注**里（夹注在 `context` 里排，外层 show 规则够不到，所以 `guji-jiazhu` 读 `guji-punct-mode` / `guji-punct-judou` 自己再转一次） |
@@ -196,17 +196,16 @@ box(width:, height: 1em, baseline: 50%, place(top + left, dx:, dy:, …))
   `行送` 决定，大 / 小字号只影响字面框、不撑行。真正会把列撑歪的是**行内盒**：
   盒子的厚度直接进列厚（`box(height: 2em)` 会让那一列变 2em 厚），所以标题 / 注文一律
   逐字装进「厚 = 正文字号」的盒子（`title-inline` / `inline-note-line` / `guji-heading`）。
-- **`guji-jiazhu(breakable: true)` 的三个坑**（都实测过，改用 `guji-jiazhu-xu` 就没有）：
+- **`guji-jiazhu(breakable: true)` 的实现与一个坑**：
+  - 断行：注按格切成若干**不可断的格**，格与格之间**不加任何粘连**（不插 `linebreak()`、
+    不插 `h()`），断在哪一格由**行分割器**决定——放得下的格紧跟前字排在本列，放不下的
+    排满本列再换列，跨页由流式布局自然处理。实现**不用 `layout()`**（块级元素，竖排下
+    「块」就是新的一列），所以注前面只要没有显式分段，就不会自己另起一列。
+    跨列后仍在行送网格上的断言见 `tests/guji.typ` 第 9 节。
   - 括弧：`core.typ` 的 `inline-note` 默认把括弧当普通文本排，会被内核按「行首 / 行末约物」
     压成各半格（`inline-note(("一二三四", "甲乙丙"), row-align: "start")` 量得 3 格）；
     `bracket-box: true` 把括弧放进固定宽度的盒子，量得 4 格，与 `guji-jiazhu` 的不可断版本一致
     ——本预设的 `breakable: true` 分支传的就是 `bracket-box: true`。
-  - 真的拆段时，typst 的 introspection 不收敛：`document did not converge within five attempts` +
-    `metadata position did not stabilize`（最终布局是对的：跨列、不撑厚行，`tests/guji.typ` 有断言）。
-    要复现就直接用 core 的 `inline-note(breakable: true)`、**默认括弧**、15 字 + 19 字注、20 字/列。
-    放得下不拆段时没有这个警告；本预设传 `bracket-box: true` 时不再报警告。
-  - 拆段时 core 用 `linebreak(justify: true)` 断行，会把首行**拉伸对齐**——古籍预设里
-    `justify: false` 是刻意的（列排不满时留白、不拉开字距），所以拆段的那一列字距会被拉开。
 - **`punct-shift` / `guji-punct-shift` 会牺牲标点挤压**：`move` 是块级元素，行内用必须包进
   显式宽度的 `box`；被包住的标点就不再参与内核的 CLReq 挤压（行首 / 行末约物、连续约物）
   与禁则。要「挪字形又保留挤压」需要内核提供行内字形位移原语，目前没有。

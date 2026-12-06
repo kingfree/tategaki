@@ -69,7 +69,7 @@ BIN=/path/to/typst tools/run-tests.sh
 | `tests/ja.typ` | 测试 | 日文预设：縦中横、傍点 7 型、行取り、行間注、添字、`ja-ruby-text`（青空文库式）、`ja-figure` 正立盒、JIS X 4051 行末句点、汉数字页码格式 | `em` `pitch` `tcy-*` `bouten` `kenten-ruby` `bochu` `figure` `tail-*` `head-toten` `num-*` |
 | `tests/tw.typ` | 测试 | 港台预设：27 个标点的朝向与位置表（行中不压缩、行首行末各压半格）、`tw-punct-shift` 只挪字形不改占位、专名号 / 私名号跨列、注音（group / mono / 调号 offsets）、标题占行、中西文间距、縦中横、正立图表 | `punct` `lines` `bopomofo*` `heading` `latin-gap` `figure*` `emphasis` `tcy` `kinsoku` `spread-*` |
 | `tests/guji.typ` | 测试 | 古籍预设：几何模型与页边距自洽、界行格心 = 列心、版框内缘对齐、`margin: auto` 时首列右缘、夹注 / 眉批 / 旁批 / 句读 / 着重圈 / 訓点 / 侧线 / 校勘符号都不撑厚行、行内盒厚度 = 1em、汉数字、印式尺寸、抬頭、牌记、`guji-abs`、印泥色、版心按奇偶页镜像、可断夹注跨列后仍在行送网格上 | `geometry` `frame` `line0/1` `after-jiazhu` `inline` `shapes` `page` `after-breakable` `inline-note-start` |
-| `tests/note-break.typ` | 测试 | 可断夹注的跨列拆段（core `inline-note(breakable: true)`）：放不下时第一段排在本行末尾、第二段从下一列列首起 | — |
+| `tests/note-break.typ` | 测试 | 可断夹注的跨列断行（core `inline-note(breakable: true)`）：注按格切开、格间不加粘连，由行分割器断行——放得下的格紧跟前字排在本行，放不下的排满本行再换列（不切段、不另起一列） | — |
 | `tests/zh.typ` | 测试 | 中华书局式预设：双行夹注 `zh-note` 行厚 1em、沿行 = ⌈字数/2⌉ × 0.5em；章题 `zh-heading` 字号 1.35em 但行厚不变、沿行 = 字数 × 1.35em；`zh-indent(2)` 宽 2em、厚 0；章旨 `zh-zhi` 换列 + 低 2 格；跨列续注 `zh-note-xu` 按格切；纸张表里有大 32 开 | `zh-note-4` `zh-note-6` `zh-heading` `zh-indent-2` `zh-zhi` `zh-note-xu-cells` |
 | `tests/generic.typ` | 测试 | 通用入口 `tategaki`：版心几何（行长 = 字詰め × 字号、行间 = 行送 − 字号、余幅不足时页边距不为负）；表格 / 代码块 / 图形正立（厚 > 沿行）；标题行取り（大 3 行、中 2 行）；字体是回退链 | — |
 
