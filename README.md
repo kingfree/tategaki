@@ -52,7 +52,8 @@ marks.typ          标记件：宫格**九宫定位**（cell-mark / gong）、�
                    圈号（quan-mark / circle-rule）、书名号替换（shuming-rule）、
                    引文缩进（quote-block）、标题规则（heading-rule）、缺字矢量回退（glyph-fallback，
                    字形在 `glyphs/`）
-toc.typ            目录：条目换行 + 引导点 + 页码；竖排默认**上下两栏**（内核的沿行方向分栏）
+toc.typ            目录：内核 `outline` 的薄封装（条目标题取 `title-text` + 引导点 + 页码）；
+                   分栏交给内核 `outline(columns:, columns-axis:)`，竖排默认**上下两栏**
 source.typ         源文档约定：source-marks / load-source（**不解析、不分类**，直接把源文件求值成内容）
 generic.typ        通用入口 `tategaki`：把任意横排文章直接改竖排（默认按日语排版规定）
 glyphs/            缺字矢量字形：一个字形一个 SVG（`U+EEB9.svg` 这样的码位名）+ registry.typ
