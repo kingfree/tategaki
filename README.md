@@ -6,7 +6,7 @@
 
 ## 前置：需要竖排内核
 
-官方 typst 0.15.1 没有 `text(dir: ttb)`。本包依赖内核补丁：
+官方 typst 0.15.1 没有 `text(writing-mode: "vertical-rl")`。本包依赖内核补丁：
 
 - 仓库：<https://github.com/kingfree/typst>，分支 `feat/vertical-min`
 - 说明：[`docs/vertical-kernel.md`](docs/vertical-kernel.md)；语言支持见 [`docs/vertical-support.md`](docs/vertical-support.md)
@@ -45,7 +45,7 @@
 ```
 lib.typ            入口：导出 core / marks / toc / source、四个竖排预设与 generic.typ
 core.typ           与语言无关的原语：book / tate / tcy / tcy-rule / ruby / side-note /
-                   inline-note（可断，可按字组切）/ emphasis-mark / marginal / punct-shift /
+                   inline-note（可断，可按字组切）/ emphasis-mark / marginal /
                    upright / upright-image / side-line / cover / current-heading /
                    as-note / split-heading / title-text / in-heading
 marks.typ          标记件：宫格**九宫定位**（cell-mark / gong）、专名号（xian-mark，可断开、带颜色）、
@@ -58,7 +58,7 @@ source.typ         源文档约定：source-marks / load-source（**不解析、
 generic.typ        通用入口 `tategaki`：把任意横排文章直接改竖排（默认按日语排版规定）
 presets/ja.typ     日文（JLReq）：ja-book、ja-ruby-*、ja-ruby-text、ja-warichu、ja-bouten、
                    ja-bousen、ja-heading（行取り）、ja-bochu（行間注）、ja-super/sub、ja-figure
-presets/tw.typ     港台繁体（CLReq）：tw-book、tw-punct-shift、tw-xian、tw-shuming、
+presets/tw.typ     港台繁体（CLReq）：tw-book、tw-xian、tw-shuming、
                    tw-siming、tw-zhuozhong、tw-quandian、tw-bopomofo、tw-heading、tw-latin-gap
 presets/zh.typ     中华书局式（繁体竖排）：zh-book、zh-heading、zh-note / zh-note-line / zh-note-xu、
                    zh-indent、zh-zhi、zh-shuming、zh-xian

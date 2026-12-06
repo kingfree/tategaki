@@ -38,8 +38,6 @@
 | `header` / `footer` | `auto` | `auto` = 書眉用 `title`、頁碼用 `counter(page)`；`none` = 不要 |
 | `header-side` / `number-side` | `"outer"` | `"outer"`（書口）/ `"inner"`（訂口）/ `"left"` / `"right"`；CLReq 7.2：直排書的元資訊與頁碼可一併排在書口一側 |
 | `font` | `tw-fonts` | 字體候選鏈 |
-| `punct` | `"noto"` | `tw-punct-ink` 的鍵（`"noto"` / `"harano"` / `"jhenghei"` / `"pmingliu"`）或自訂字典；`none` = 不校正 |
-| `punct-style` | `"centered"` | `"centered"`（臺灣式）/ `"corner"`（日式・大陸式），見 `tw-punct-shift` |
 | `tcy` | `true` | 自動縦中横 |
 | `tcy-digits` / `tcy-min-digits` | `3` / `2` | CLReq 2.1.3：2–3 位數字縦中横 |
 | `tcy-gap` | `0.25em` | 縦中横盒子前後的間距（`core.typ` 的 `tcy-rule(gap:)`；`h(weak: true)` 所以行首行尾自動消失）；CLReq 2.1.3「不多於四分之一個漢字寬」 |
@@ -60,7 +58,7 @@
 
 | 組 | 字符 | 直排規則 | 依據 |
 |---|---|---|---|
-| 點號 `tw-punct-marks.stop` | 。，、；：？！． | 臺灣式：字面正中；日式 / 大陸式：字面右上角 | CLReq 2.1.2；標點手冊 h1–h5、h8、h9、h14（「占一個字的位置，居正中」） |
+| 點號 | 。，、；：？！． | 臺灣式：字面正中；日式 / 大陸式：字面右上角 | CLReq 2.1.2；標點手冊 h1–h5、h8、h9、h14（「占一個字的位置，居正中」） |
 | 引號 | 「」『』 | 右旋 90°；開引號貼後字、閉引號貼前字 | CLReq A.5；標點手冊 h6 |
 | 夾注號 | （）［］｛｝ | 右旋 90° | CLReq A.5；標點手冊 h7（「居正中」） |
 | 書名號乙式 | 《》〈〉 | 右旋 90° | CLReq A.5；標點手冊 h12 |
@@ -68,46 +66,14 @@
 | 間隔號 | ・ | 不旋轉，字面正中 | CLReq A.5（不旋轉）；標點手冊 h14 |
 | 分隔號 | ／ | 不旋轉（CLReq A.5 的 U+FF0F 不在右旋清單裡） | CLReq A.5 |
 
-- `tw-punct-upright` = `("：", "；")`：這兩個點號在中文裡直橫排方向一致、**不旋轉**
-  （CLReq 2.1.2「點號……直、橫排方向一致」；A.5 的右旋欄為空；標點手冊 h5 的直式說明圖是直立兩點）。
-  內核在 CNS 風格下不會旋轉它們。
-- `tw-punct-rotated`：CLReq A.5 標記為「直排時右旋 90°」的標點。字體有 `vert` 就用字體的旋轉字形，
-  沒有就由內核的豎排字形回退自動側排——所以標點朝向**不依賴字體**。
+- `：` 與 `；` 在中文裡直橫排方向一致、**不旋轉**（CLReq 2.1.2「點號……直、橫排方向一致」；
+  A.5 的右旋欄為空；標點手冊 h5 的直式說明圖是直立兩點）。內核在 CNS 風格下不會旋轉它們。
+- CLReq A.5 標記為「直排時右旋 90°」的標點：字體有 `vert` 就用字體的旋轉字形，沒有就由內核的
+  豎排字形回退自動側排——所以標點朝向**不依賴字體**。
+- 點號位置由內核按字形墨跡校正：`lang: zh` + `region: TW` / `HK`（CNS 風格）移到 em 盒正中，
+  其餘風格移到右上角。宏包不再做 `box + move` 位移（那會讓標點脫離禁則與擠壓）。
 - 行首行末約物（CLReq 6.3.2）：行首的開括號、行末的閉括號各壓半格；CNS 風格下點號不做
   行首行末壓縮，也不做連續約物壓縮。
-
-### `tw-punct-shift(font: "noto", style: "centered", body)`
-
-show rule：把**點號**與間隔號 `move` 到目標位置。引號、括號、書名號、破折號、刪節號、連接號
-不動（交給字體 `vert` 與內核回退）。
-
-| 參數 | 預設 | 說明 |
-|---|---|---|
-| `font` | `"noto"` | `tw-punct-ink` 的鍵，或自訂的 `字符 -> (cx, cy, 墨寬, 墨高)` 字典（頁面座標、em）；舊式的 `字符 -> (dx, dy)` 位移表也吃 |
-| `style` | `"centered"` | `"centered"`：墨心移到字面正中（臺灣式）；`"corner"`：墨跡右上角貼字面框右上角（日式 / 大陸式），邊距 `tw-punct-corner-margin` = `(right: 0.08, top: 0.08)` em |
-| `body` | — | 作用域內剩餘內容 |
-
-只讀 `marginal-off` 的 show rule 不會命中書眉 / 頁碼。
-
-### `tw-punct-ink` / `tw-punct-shifts` / `tw-punct-shifts-for(ink, style:)` / `tw-punct-target(style, w, h)`
-
-- `tw-punct-ink`：實測的墨跡位置表 `字體鍵 -> (字符 -> (cx, cy, 墨寬, 墨高))`，`cx` 向頁面右、`cy` 向頁面下，
-  相對 1em 字面框中心。量測腳本（40pt、200ppi、每個字符一頁）與 5 字體 × 33 字符的完整表已經刪除，
-  留下的就是下面這張校正表；換字體或換內核構建需要重新量（渲染一組樣張對比即可）。
-- `tw-punct-shifts-for`：把實測墨跡與目標位置換算成 `core.typ` 的 `punct-shift` 用的 `(dx, dy)`
-  （轉置空間：`dx` 沿行向下、`dy` 向頁面左），公式 `(dx, dy) = (ty − cy, cx − tx)`。
-- `tw-punct-shifts`：各字體在 `centered` 風格下的位移表（由上面的函數算出）。
-
-現有實測：
-
-| 字體鍵 | 字體 | 點號位置（未校正） |
-|---|---|---|
-| `noto` | Noto Serif CJK TC | 八個點號本來就居中（\|cx\|, \|cy\| ≤ 0.1em） |
-| `harano` | Harano Aji Mincho（日文） | 。，、．在右上角；；：？！居中 |
-| `jhenghei` | Microsoft JhengHei UI | 。、．居中；，在右上角；；：？！在右半、垂直居中 |
-| `pmingliu` | PMingLiU / MingLiU | 舊實測；**本機只裝了 ExtB 字面，量不到，數據可能過時** |
-
-**校正表與內核構建綁定**：換字體或換內核構建後需要重新量（渲染一組樣張對比）。
 
 ---
 
@@ -243,10 +209,8 @@ show rule：漢字與西文 / 數字之間插入 `h(amount, weak: true)`（weak 
 
 ## 已知局限
 
-1. **校正表與字體 / 內核綁定**：`tw-punct-ink` 是實測值，換字體或換內核構建要重新量。
-   本機沒有真正的 PMingLiU（只有 ExtB 字面），`pmingliu` 的數據來自舊實測、可能過時。
-2. **`tw-punct-shift` 只挪字形**：`move` 不改佔位寬度（實測被包住的標點仍參與內核的行首行末 / 連續約物擠壓），
-   但兩端對齊時它不再是可以壓縮的行內元素。
+1. **標點位置依賴 `lang` / `region`**：內核按字形墨跡校正，`lang: zh` + `region: TW` / `HK` 點號居中，
+   其餘風格貼右上角；換風格不需要換校正表。
 3. **相鄰專名 / 書名的縮短**（CLReq 5.6.1「相鄰一側縮短，不超過 1/8 em」）沒有自動處理，
    `tw-xian` 的長度恆等於文字外框；需要時請在兩個專名之間插一個小空隙。
 4. **`tw-latin-gap` 只在同一個 text 元素內匹配**：「漢字｜縦中横盒子」之間插不進間距，

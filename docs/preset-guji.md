@@ -80,7 +80,7 @@ box(width:, height: 1em, baseline: 50%, place(top + left, dx:, dy:, …))
 
 | 函数 | 签名与默认值 | 依据 |
 |---|---|---|
-| `guji-book` | `guji-book(paper: "a5", font-size: 12pt, chars-per-line: 20, lines: 8, line-pitch: 1.8, font: guji-fonts, lang: "zh", region: "TW", punctuation: "none", punct-fix: false, judou-color: auto, frame: "double", frame-stroke: 1pt, frame-inner-stroke: 0.4pt, frame-gap: 1.5pt, frame-pad: 0pt, rules: true, rule-stroke: 0.4pt, rule-color: black, jiehang: auto, banxin: true, banxin-side: "auto", banxin-width: 1.5, title: none, volume: none, juan: none, page-numbering: "一", page-offset: 0, xiangbi: true, xiangbi-width: 0.3, yuwei: "double", yuwei-height: 0.9em, upper-ratio: 0.26, middle-ratio: 0.58, title-size: 0.8em, small-size: 0.55em, shuer: none, shuer-side: "auto", shuer-size: 0.5em, margin: auto, ink: black, zhu: guji-zhu-default, paper-color: white, body)` | 版框 / 界行 / 版心各型见上表；`punctuation`: `"none"` 白文、`"modern"` 保留现代标点、`"judou"` 转成句读号；`zhu` 是批注 / 圈点 / 句读 / 校勘 / 侧线的默认朱色（朱墨套印）；`page-offset` 只改**版心显示的页码**（显示值 = 页码 − page-offset，≤0 不显示）——**不要**用 `counter(page).update()` 调页码：计数器一动，奇偶页的版心侧 / 订口侧就翻，版框和正文会错位（实测正文压到版心上） |
+| `guji-book` | `guji-book(paper: "a5", font-size: 12pt, chars-per-line: 20, lines: 8, line-pitch: 1.8, font: guji-fonts, lang: "zh", region: "TW", punctuation: "none", judou-color: auto, frame: "double", frame-stroke: 1pt, frame-inner-stroke: 0.4pt, frame-gap: 1.5pt, frame-pad: 0pt, rules: true, rule-stroke: 0.4pt, rule-color: black, jiehang: auto, banxin: true, banxin-side: "auto", banxin-width: 1.5, title: none, volume: none, juan: none, page-numbering: "一", page-offset: 0, xiangbi: true, xiangbi-width: 0.3, yuwei: "double", yuwei-height: 0.9em, upper-ratio: 0.26, middle-ratio: 0.58, title-size: 0.8em, small-size: 0.55em, shuer: none, shuer-side: "auto", shuer-size: 0.5em, margin: auto, ink: black, zhu: guji-zhu-default, paper-color: white, body)` | 版框 / 界行 / 版心各型见上表；`punctuation`: `"none"` 白文、`"modern"` 保留现代标点、`"judou"` 转成句读号；`zhu` 是批注 / 圈点 / 句读 / 校勘 / 侧线的默认朱色（朱墨套印）；`page-offset` 只改**版心显示的页码**（显示值 = 页码 − page-offset，≤0 不显示）——**不要**用 `counter(page).update()` 调页码：计数器一动，奇偶页的版心侧 / 订口侧就翻，版框和正文会错位（实测正文压到版心上） |
 | `guji-geometry` | `guji-geometry(size: 12pt, chars-per-line: 20, lines: 8, line-pitch: 1.8, banxin-width: 1.5, frame-pad: 0pt, frame-gap: 1.5pt, page: (148mm, 210mm), banxin: true, banxin-side: "auto")` → `(pw, ph, size, pitch, lead, w, h, bw, pad, gap, frame-w, frame-h, banxin, banxin-side, margin)` | 天头约占余幅六成（`top = rest-v × 0.62`），版框水平居中、书口侧让出版心 |
 | `guji-frame-now` | `guji-frame-now(g, margin: auto, banxin: auto, banxin-side: auto)` → `(odd, ml, mr, side, n, xr, xl, bw, fx0, fx1, fy0, fy1, text-right, text-left, text-top, text-bottom)`；**只能在 `context` 里调用** | 右綴じ：奇数页订口在右、书口在左，版心在书口侧 |
 | `guji-page-bg` | `guji-page-bg(g, margin: none, frame: "double", …)` | 画在页面背景（横排坐标系，原点 = 页面左上角） |
@@ -156,7 +156,6 @@ box(width:, height: 1em, baseline: 50%, place(top + left, dx:, dy:, …))
 | `guji-ink(c)` | 印泥色键名 → 颜色 |
 | `guji-mark-gap` | 行间标记到字面框的间距（0.08em） |
 | `guji-zhu-default` | 朱色默认值 `#C8102E` |
-| `guji-punct-shifts` / `guji-punct-shift(shifts, body)` | 标点位置校正（默认不启用，见 `guji-book` 的 `punct-fix`） |
 | `guji-judou(body, color: auto, size: 0.32em, drop: true)` | 现代标点 → 句读号（`。？！` 句圈、`，、；：` 读点，零宽、贴在上一字右下；`drop: true` 丢弃成对标点）。`guji-book(punctuation: "judou")` 装的就是它 |
 | `<guji-seal>` / `<guji-furniture>` | `guji-seal-at` / `guji-shuer` / `guji-tiqian` 写下的登记标签（`metadata`），页面前景用 `query` 取回来画。**不是 state**：state 只能读到文档顺序上更早的更新，页面前景的位置由分页决定，正文里中途 / 卷末登记的印会读不到 |
 | `guji-frame-top` / `guji-frame-bottom` / `guji-paper` / `guji-zhu` / `guji-geom` | 状态（`guji-book` 写入，各函数读取） |
@@ -206,9 +205,8 @@ box(width:, height: 1em, baseline: 50%, place(top + left, dx:, dy:, …))
     压成各半格（`inline-note(("一二三四", "甲乙丙"), row-align: "start")` 量得 3 格）；
     `bracket-box: true` 把括弧放进固定宽度的盒子，量得 4 格，与 `guji-jiazhu` 的不可断版本一致
     ——本预设的 `breakable: true` 分支传的就是 `bracket-box: true`。
-- **`punct-shift` / `guji-punct-shift` 会牺牲标点挤压**：`move` 是块级元素，行内用必须包进
-  显式宽度的 `box`；被包住的标点就不再参与内核的 CLReq 挤压（行首 / 行末约物、连续约物）
-  与禁则。要「挪字形又保留挤压」需要内核提供行内字形位移原语，目前没有。
+- **标点位置由内核校正**：缺 `vert` 的字体里，内核按字形墨迹把点号挪到 em 盒右上角（`lang: zh` +
+  `region: TW` 时居中），并保留禁则与挤压；宏包不再做 `box + move` 位移。
 - **行间标记会压到界行线**：行间宽度 = `行送 − 字号`（默认 0.8em），界行线在行间正中，
   标记贴着字面框放，占的是「字与界行线之间」的半格（默认 0.4em）。訓点（0.5em）、旁批、
   插入小字比半格宽，会压到界行线上——刻本里「有旁批的评点本一般会取消栏线」，
@@ -227,7 +225,7 @@ box(width:, height: 1em, baseline: 50%, place(top + left, dx:, dy:, …))
 
 | 坑 | 现象 | 写法 |
 |---|---|---|
-| `show` / `set` 规则只作用于**同一个块内**后续的内容 | 装在 `if` / `for` 块里、块内又没有后续内容时，规则**完全不生效**（`guji-book` 的三个标点模式、`punct-shift` 的 `for` 循环、`marginal(size:)`、`ja-book(font:)` 都栽在这里） | 把 `body` 放进各自的块里（`if c { show …; body } else { body }`），或者用**一条**正则 + 配方里分派 |
+| `show` / `set` 规则只作用于**同一个块内**后续的内容 | 装在 `if` / `for` 块里、块内又没有后续内容时，规则**完全不生效**（`guji-book` 的三个标点模式、`marginal(size:)`、`ja-book(font:)` 都栽在这里） | 把 `body` 放进各自的块里（`if c { show …; body } else { body }`），或者用**一条**正则 + 配方里分派 |
 | `move` / `scale` / `rotate` / `skew` 是**块级**元素 | 写在行内会把后面的内容挤到下一列（实测 `あ。` 变成两列） | 包进 `box(width: measure(it).width, …)`，代价见上 |
 | `array.join()` 对空数组返回 `none` | 空切片 `.join()` 之后报 `type none has no method …` | 先判 `len() == 0` 返回 `[]`（`guji-atoms-join` 就是这么写的） |
 | 代码块会把所有 content 语句 **join** 起来 | 不是「只保留最后一个表达式的值」（那个说法是错的） | 直接写多个 content 语句即可；要显式拼也可以 `.join()` |

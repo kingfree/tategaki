@@ -20,7 +20,7 @@
 // 「block 方向（行送り方向）」= page.width。
 // 18 行 × 行送 17pt − 行间 7pt = 299pt，正好是 18 行的版心。
 #set page(width: 299pt, height: 440pt, margin: 0pt)
-#set text(size: 10pt, lang: "ja", dir: ttb)
+#set text(size: 10pt, lang: "ja", writing-mode: "vertical-rl")
 #set par(leading: 7pt, justify: false, first-line-indent: 0em, spacing: 7pt)
 
 #let size = 10pt

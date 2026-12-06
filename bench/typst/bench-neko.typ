@@ -7,7 +7,7 @@
   height: 210mm,
   margin: (top: 75pt, bottom: 80.2756pt, left: 56.7636pt, right: 56.7636pt),
 )
-#set text(font: "Harano Aji Mincho", lang: "ja", size: 10pt, dir: ttb)
+#set text(font: "Harano Aji Mincho", lang: "ja", size: 10pt, writing-mode: "vertical-rl")
 #set par(
   leading: 7pt,
   justify: true,
@@ -17,6 +17,6 @@
   spacing: 7pt,
 )
 
-#let paras = read("../corpus/neko.txt").trim().split("\n\n")
+#let paras = read("../corpus/neko.txt").replace("\r\n", "\n").trim().split("\n\n")
 #let body = paras.slice(1).fold(paras.first(), (acc, p) => acc + parbreak() + p)
 #body

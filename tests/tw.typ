@@ -12,8 +12,6 @@
 // `metadata` 標籤 + `query(<label>).first().location().position()` 驗證。
 #import "../core.typ": side-note, side-line, upright, tcy, tcy-rule
 #import "../presets/tw.typ": (
-  tw-punct-marks, tw-punct-upright, tw-punct-rotated, tw-punct-ink,
-  tw-punct-target, tw-punct-shifts, tw-punct-shifts-for, tw-punct-shift,
   tw-xian, tw-siming, tw-shuming, tw-zhuozhong, tw-quandian,
   tw-bopomofo, tw-bopomofo-reading, tw-zhuyin, tw-tone-marks,
   tw-heading, tw-heading-sizes, tw-leading, tw-latin-gap,
@@ -22,7 +20,7 @@
 #import "common.typ": *
 
 #set page(paper: "a5", margin: 15mm)
-#set text(font: "Noto Serif CJK TC", size: 10pt, dir: ttb, lang: "zh", region: "TW")
+#set text(font: "Noto Serif CJK TC", size: 10pt, writing-mode: "vertical-rl", lang: "zh", region: "TW")
 #set par(leading: 5pt, spacing: 5pt, first-line-indent: 0pt, justify: false)
 
 /// 在 `measure` 的內容塊裡裝一條 show rule 再量（code block 裡的 `show` 會讓區塊變成內容）。
@@ -37,8 +35,12 @@
 #context {
   let em = em()
 
-  // 1.1 27 個標點都在表裡
-  let all = tw-punct-marks.values().flatten()
+  // 1.1 27 個標點（教育部《重訂標點符號手冊》與 CLReq 附錄 A）
+  let all = (
+    "。", "，", "、", "；", "：", "？", "！", "．",
+    "「", "」", "『", "』", "（", "）", "［", "］", "｛", "｝", "《", "》", "〈", "〉",
+    "—", "…", "・", "－", "／",
+  )
   assert-eq(all.len(), 27, msg: "27 個標點")
   assert-eq(all.sorted(), all.sorted().dedup(), msg: "標點不重複")
 
@@ -66,49 +68,7 @@
   assert-near-pt(vmeasure[。田].at(0), 2 * em, msg: "CNS：行首句號不壓縮")
   assert-near-pt(vmeasure[田。」].at(0), 2.5 * em, msg: "CNS：連續約物不壓縮（只有行末的」壓半格）")
 
-  // 1.5 直排時必須保持直立的點號（CLReq 2.1.2「直、橫排方向一致」、A.5：：；不旋轉）
-  assert-eq(tw-punct-upright, ("：", "；"), msg: "直立點號清單")
-
-  // 1.6 CLReq A.5：直排時右旋 90° 的標點
-  for c in ("「", "」", "『", "』", "（", "）", "［", "］", "｛", "｝", "《", "》", "〈", "〉", "—", "…", "－", "﹏", "＿") {
-    assert-true(tw-punct-rotated.contains(c), msg: "A.5 右旋：" + c)
-  }
-  for c in ("。", "，", "、", "；", "：", "？", "！", "．", "・", "／") {
-    assert-true(not tw-punct-rotated.contains(c), msg: "A.5 不旋轉：" + c)
-  }
-
-  // 1.7 兩種風格的目標位置與位移表
-  assert-eq(tw-punct-target("centered", 0.3, 0.3), (0.0, 0.0), msg: "centered 目標 = 字面正中")
-  let corner = tw-punct-target("corner", 0.3, 0.3)
-  assert-true(calc.abs(corner.at(0) - (0.5 - 0.08 - 0.15)) < 0.0001, msg: "corner 目標 x")
-  assert-true(calc.abs(corner.at(1) + (0.5 - 0.08 - 0.15)) < 0.0001, msg: "corner 目標 y")
-  // Noto Serif CJK TC 的點號本來就居中：centered 幾乎不用動，corner 要往行首（頁面上）與頁面右移
-  let s-center = tw-punct-shifts-for(tw-punct-ink.noto, style: "centered")
-  let s-corner = tw-punct-shifts-for(tw-punct-ink.noto, style: "corner")
-  for c in tw-punct-marks.stop {
-    let d = s-center.at(c)
-    assert-true(calc.abs(d.at(0)) < 0.15 and calc.abs(d.at(1)) < 0.15, msg: "noto centered 位移應很小：" + c)
-    let e = s-corner.at(c)
-    assert-true(e.at(0) < 0, msg: "corner：dx 應為負（往行首／頁面上）：" + c)
-    assert-true(e.at(1) < 0, msg: "corner：dy 應為負（往頁面右）：" + c)
-  }
-  // 向量表與 `tw-punct-shifts` 一致
-  assert-eq(tw-punct-shifts.noto, s-center, msg: "tw-punct-shifts = centered 位移表")
-  // 舊式 API：直接給 (dx, dy) 位移表
-  assert-eq(tw-punct-shifts-for(("。": (0.1, 0.2)), style: "centered").at("。"), (0.1, 0.2), msg: "舊式位移表")
-
-  // 1.8 `tw-punct-shift` 只挪字形、不改佔位寬度。位移表裡只有**點號**與間隔號
-  // （引號、括號交給字體的 `vert` 字形），所以 `田。」` 仍是 2.5 格：
-  // 句號盒化後佔整格（1 格），行末的 」 照樣被內核壓半格。
-  let with-shift = measured(tw-punct-shift.with(font: "noto", style: "centered"), [田。」])
-  assert-near-pt(with-shift.at(0), 2.5 * em, msg: "punct-shift：點號佔位不變，」 仍被內核壓半格")
-  let with-corner = measured(tw-punct-shift.with(font: "noto", style: "corner"), [田。」])
-  assert-near-pt(with-corner.at(0), 2.5 * em, msg: "corner：佔位同樣不變")
-  // 標點不會被擠到下一列（`move` 是塊級元素，不包盒子就會斷列）。
-  let nobreak = measured(tw-punct-shift.with(font: "noto", style: "centered"), [田。甲])
-  assert-near-pt(nobreak.at(0), 3 * em, msg: "punct-shift：標點仍在同一列")
-
-  measure-log("punct", (em: em, stop: tw-punct-marks.stop, noto-centered: s-center.at("。"), noto-corner: s-corner.at("。")))
+  measure-log("punct", (em: em))
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -370,7 +330,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 #pagebreak()
 #{
-  show: tw-book.with(paper: "a5", chars-per-line: 10, lines: 5, spread: "single", font: ("Noto Serif CJK TC",), punct: none, tcy: false)
+  show: tw-book.with(paper: "a5", chars-per-line: 10, lines: 5, spread: "single", font: ("Noto Serif CJK TC",), tcy: false)
   context {
     let m = vmeasure(box(width: 1em, height: auto)[田田])
     assert-near-pt(m.at(1), 2 * 10 + 5, msg: "單面裝 1.5zw：兩行厚 25pt")
@@ -379,7 +339,7 @@
 }
 #pagebreak()
 #{
-  show: tw-book.with(paper: "a5", chars-per-line: 10, lines: 5, spread: "double", font: ("Noto Serif CJK TC",), punct: none, tcy: false)
+  show: tw-book.with(paper: "a5", chars-per-line: 10, lines: 5, spread: "double", font: ("Noto Serif CJK TC",), tcy: false)
   context {
     let m = vmeasure(box(width: 1em, height: auto)[田田])
     assert-near-pt(m.at(1), 2 * 10 + 6.25, msg: "雙面裝 1.625zw：兩行厚 26.25pt")

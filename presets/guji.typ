@@ -35,17 +35,12 @@
 //! 如是我聞#guji-jiazhu[一時佛在舍衛國祇樹給孤獨園][與大比丘眾千二百五十人俱]一時佛在舍衛國。
 //! ```
 
-// 说明：这里**不**导入 `core.typ` 的 `punct-shift` 与 `inline-note` 的默认行为：
+// 说明：`inline-note` 默认把两小列各自 `align(center + top, …)`，两列不等长时短列会**居中**；
+// 古籍夹注要**齐头**（两小列同时起头），所以不可断的夹注在本地重排（见 `guji-jiazhu`）。
+// `breakable: true` 时才转调 `inline-note(..., row-align: "start", breakable: true)`。
 //
-// - `punct-shift` 一次给每个标点装一条 `show regex` 规则（`core.typ` 现在用 `regex-quote`
-//   转义，可用），但它包住的标点仍参与内核挤压；古籍要的是「点号不参与挤压、整格居中」，
-//   所以在本地重排（见 `core.typ` 的 `punct-shift`）。
-// - `inline-note` 默认把两小列各自 `align(center + top, …)`，两列不等长时短列会**居中**；
-//   古籍夹注要**齐头**（两小列同时起头），所以不可断的夹注在本地重排（见 `guji-jiazhu`）。
-//   `breakable: true` 时才转调 `inline-note(..., row-align: "start", breakable: true)`。
-//
-// 导入 `upright`（页面上正立，书影 / 返り点用）、`side-line`（行间线，侧线用）、
-// `inline-note`（可断夹注）。
+// 标点位置由内核按字形墨迹校正（缺 `vert` 时把点号挪到 em 盒右上角，`lang: zh` +
+// `region: TW` 时居中），宏包不再做位移。
 #import "../marks.typ": as-note, circle-rule, gong, quote-block, shuming-rule, xian-mark
 #import "../source.typ": source-marks
 #import "../core.typ": inline-note, in-heading, split-heading
@@ -58,7 +53,6 @@
   kinsoku-no-start,
   kinsoku-no-end,
   title-inline,
-  punct-shift,
 )
 
 // ───────────────────────── 颜色 ─────────────────────────
@@ -423,12 +417,13 @@
 
 /// 在（横排的）页面背景里画一小段竖排文字。
 ///
-/// 背景/前景是横排坐标系，没有页面层的顺时针 90° 旋转；竖排内核产出的转置帧
-/// 在这里会被转成侧躺，所以顺时针转 90° 把它转正（`reflow` 让旋转后的外框参与布局）。
-#let guji-vtext(body, size: 1em, fill: black) = rotate(
-  90deg,
-  reflow: true,
-  text(dir: ttb, size: size, fill: fill, body),
+/// 背景/前景是横排坐标系；内核会把书写模式不同的片段在各自的坐标系里排版再转回来，
+/// 所以这里只需要切到竖排。
+#let guji-vtext(body, size: 1em, fill: black) = text(
+  writing-mode: "vertical-rl",
+  size: size,
+  fill: fill,
+  body,
 )
 
 /// content → str：字符串原样；单个 `text` 元素的 content（`[…]`）取 `.text`；其它返回 `none`。
@@ -785,34 +780,6 @@
     }
   })
 }
-
-// ───────────────────────── 标点位置校正 ─────────────────────────
-
-/// 标点位移表（**默认不启用**，见 `guji-book` 的 `punct-fix`）。
-///
-/// 竖排内核把正立字形逆时针转 90° 排进转置坐标系，页面层再把整个区域顺时针转 90°，
-/// 所以横排里落在字面框**左下**的点号（。、，；：？！）落到页面上正好是本格的
-/// **右上**——也就是上一字的右下，正是竖排该在的位置；带 `vert` 字形的字体（Noto
-/// Serif CJK TC 等）由 rustybuzz 直接换竖排字形。**实测两种字体都不需要再位移**
-/// （KaiTi：墨迹中心在本格右缘内 0.26em、顶边下 0.26em；Noto TC：按 CNS 惯例居中）。
-///
-/// 这张表留给「内核没有旋转、点号仍停在左下」的特殊字体：把点号沿行上移半格、
-/// 往页面右移半格。坐标系是**转置空间**（`dx` 沿行向下，`dy` 向页面左），单位 em。
-#let guji-punct-shifts = (
-  "。": (-0.5, -0.5),
-  "，": (-0.5, -0.5),
-  "、": (-0.5, -0.5),
-  "；": (-0.5, -0.5),
-  "：": (-0.5, -0.5),
-  "？": (-0.5, -0.5),
-  "！": (-0.5, -0.5),
-)
-
-/// 标点位置校正直接用 `core.typ` 的 `punct-shift`。
-///
-/// 旧版本地实现用**未转义**的字符类 `"[" + keys + "]"`，键里含 `]` / `^` / `-` 时
-/// 正则会破；core 的版本用 `regex-quote` 转义后的交替式。两者的行内实现（`box` + `move`）
-/// 完全相同，代价也一样：被包住的标点不再参与内核的标点挤压与禁则。
 
 // ───────────────────────── 句读 ─────────────────────────
 
@@ -1481,9 +1448,9 @@
 /// - `上中下甲乙丙丁`：普通竖排小字。
 #let guji-kaeri-mark(mark, size: 0.5em, color: black) = {
   if mark in ("一", "二", "三") {
-    upright(text(dir: ltr, size: size, fill: color, mark))
+    text(writing-mode: "horizontal-tb", size: size, fill: color, mark)
   } else if mark == "レ" {
-    text(dir: ltr, size: size, fill: color, mark)
+    text(writing-mode: "horizontal-tb", size: size, fill: color, mark)
   } else {
     text(size: size, fill: color, mark)
   }
@@ -1771,9 +1738,9 @@
       top + left,
       dx: pad + gw - (col + 1) * cw,
       dy: pad + row * ch,
-      // 印面是横排坐标系（页面坐标），字要正立：显式写 dir: ltr，
-      // 免得页面前景继承到正文的 dir: ttb。
-      box(width: cw, height: ch, align(center + horizon, text(dir: ltr, size: fs, fill: ink, c))),
+      // 印面是横排坐标系（页面坐标），字要正立：显式切回横排，
+      // 免得页面前景继承到正文的竖排。
+      box(width: cw, height: ch, align(center + horizon, text(writing-mode: "horizontal-tb", size: fs, fill: ink, c))),
     ))
   }
   // 空数组 `.join()` 会得到 `none`（typst 的坑），这里显式退回空内容。
@@ -1983,9 +1950,6 @@
 /// - `lang` / `region`：语言与地区。
 /// - `punctuation`：标点模式。`"none"`（默认，白文：去掉全部标点）、`"modern"`
 ///   （保留现代标点）、`"judou"`（转成句读号）。
-/// - `punct-fix`：现代标点模式下额外做标点位移（`guji-punct-shifts`）。**默认 `false`**：
-///   内核已经把正立字形转进竖排位置（实测 KaiTi 的句号落在本格右上、Noto TC 按 CNS
-///   居中），再位移反而会把点号推出格。只有字体确实没被内核旋转时才打开。
 /// - `judou-color`：句读颜色（`auto` = 朱色 `zhu`）。
 /// - `frame-stroke` / `frame-inner-stroke` / `frame-gap` / `frame-pad`：版框线型与留白。
 /// - `rules` / `rule-stroke` / `rule-color`：界行开关、线型与颜色。
@@ -2026,7 +1990,6 @@
   lang: "zh",
   region: "TW",
   punctuation: "none",
-  punct-fix: false,
   judou-color: auto,
   frame: "double",
   frame-stroke: 1pt,
@@ -2177,7 +2140,7 @@
       if mine.len() > 0 or furn.len() > 0 or shuer != none {
         let f = guji-frame-now(g, margin: m, banxin: has-bx, banxin-side: banxin-side)
         block(width: 100%, height: 100%, {
-          set text(dir: ltr)
+          set text(writing-mode: "horizontal-tb")
           if shuer != none {
             let sd = if shuer-side == "auto" {
               if f.side == "left" { "right" } else { "left" }
@@ -2225,7 +2188,7 @@
     lang: lang,
     region: region,
     size: font-size,
-    dir: ttb,
+    writing-mode: "vertical-rl",
     // 刻本没有标点挤压：全角标点一律整格。
     punct-adjust: "solid",
     fill: ink,
@@ -2252,10 +2215,6 @@
     body
   } else if punctuation == "judou" {
     show: guji-judou.with(color: judou-color)
-    body
-  } else if punct-fix {
-    // 兜底：字体确实没被内核旋转时，把点号挪到右上（见 guji-punct-shifts）。
-    show: punct-shift.with(guji-punct-shifts)
     body
   } else {
     body

@@ -9,7 +9,7 @@
 #import "common.typ": *
 
 #set page(paper: "a5", margin: 15mm)
-#set text(font: "Noto Serif CJK TC", size: 11pt, dir: ttb, lang: "zh", region: "CN")
+#set text(font: "Noto Serif CJK TC", size: 11pt, writing-mode: "vertical-rl", lang: "zh", region: "CN")
 #set par(leading: 6.16pt, spacing: 6.16pt, first-line-indent: 0pt, justify: false)
 
 // ── 1. 双行夹注：厚 1em，长 = ⌈字数/2⌉ × 0.5em ──────────────────────────────

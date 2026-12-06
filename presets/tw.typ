@@ -3,7 +3,7 @@
 //! 只保留港台特有的東西，其餘全部用 `core.typ`：
 //!
 //! - `tw-book`：繁體書籍模板（CLReq 行距下限、右裝訂、奇數頁在左、書眉在書口側、頁碼在下方）
-//! - 27 個標點的位置規則與 `tw-punct-shift`（臺灣式「點號居中」／日式・大陸式「點號貼角」）
+//! - 標點位置由內核按 `lang` / `region` 決定（臺灣體例點號居中，日式與大陸式貼右上角）
 //! - `tw-xian`（專名號）、`tw-siming`（私名號）、`tw-shuming`（書名號甲式波浪線）——行間線在字左
 //! - `tw-zhuozhong`（著重號）、`tw-quandian`（圈點）——在字右
 //! - `tw-bopomofo` / `tw-zhuyin`（注音符號，在右）
@@ -21,7 +21,7 @@
 //! #tw-xian[孔子]#tw-zhuozhong[重要]，#tw-bopomofo("中文", "ㄓㄨㄥ ㄨㄣˊ")。
 //! ```
 
-#import "../core.typ": book, book-mark, marginal-off, side-note, emphasis-mark, tcy-rule, tcy, tcy-off, upright, side-line, layout-geom, page-fore, regex-quote, plain-str, em-abs, inline-note-line
+#import "../core.typ": book, book-mark, marginal-off, side-note, emphasis-mark, tcy-rule, tcy, tcy-off, upright, side-line, layout-geom, page-fore, plain-str, em-abs, inline-note-line
 #import "../marks.typ": as-note, heading-rule, quote-block, shuming-rule, xian-mark
 #import "../source.typ": source-marks
 
@@ -29,8 +29,7 @@
 // 字體
 // ─────────────────────────────────────────────────────────────────────────────
 
-/// 繁體字體候選鏈。標點位置由字體的 `vert` 字形決定；臺灣式「點號居中」需要字體
-/// 本身提供相應字形，否則用下面的校正表。
+/// 繁體字體候選鏈。標點位置由內核按字形墨跡校正，不依賴字體是否提供居中字形。
 #let tw-fonts = (
   "Noto Serif CJK TC",
   "Noto Serif TC",
@@ -40,200 +39,6 @@
   "新細明體",
   "Microsoft JhengHei",
 )
-
-// ─────────────────────────────────────────────────────────────────────────────
-// 標點：27 個標點的位置規則
-// ─────────────────────────────────────────────────────────────────────────────
-
-/// 27 個標點（依教育部《重訂標點符號手冊》與 CLReq 附錄 A 分組）。
-///
-/// - `stop`：點號（句號、逗號、頓號、分號、冒號、問號、驚嘆號、全形句點）——
-///   臺灣式居中、日式／大陸式貼右上角（CLReq 2.1.2）。
-/// - `quote` / `bracket` / `title`：引號、夾注號、書名號乙式——直排時右旋 90°（CLReq A.5），
-///   位置與字形由字體的 `vert` 提供（開引號貼著後面的字、閉引號貼著前面的字）。
-/// - `dash` / `ellipsis` / `connector`：破折號、刪節號、連接號——直排時右旋 90°（CLReq A.5）。
-/// - `interpunct`：間隔號——不旋轉，位於字面正中。
-/// - `solidus`：分隔號（全形斜線）——CLReq A.5 不旋轉。
-#let tw-punct-marks = (
-  stop: ("。", "，", "、", "；", "：", "？", "！", "．"),
-  quote: ("「", "」", "『", "』"),
-  bracket: ("（", "）", "［", "］", "｛", "｝"),
-  title: ("《", "》", "〈", "〉"),
-  dash: ("—",),
-  ellipsis: ("…",),
-  interpunct: ("・",),
-  connector: ("－",),
-  solidus: ("／",),
-)
-
-/// 直排時必須保持直立（不隨字體 `vert` 旋轉）的點號：冒號與分號。
-///
-/// CLReq 2.1.2「點號……直、橫排方向一致」；CLReq A.5 的「直排時右旋 90°」欄裡
-/// U+FF1A（：）與 U+FF1B（；）是空的；教育部《重訂標點符號手冊》h5.htm 的直式說明圖
-/// 冒號是直立兩點居中。內核在 CNS 風格下不會旋轉它們（2026-12-04 起），
-/// 這裡只是把規則記下來，供 `tw-punct-shift` 與測試使用。
-#let tw-punct-upright = ("：", "；")
-
-/// 直排時右旋 90° 的標點（CLReq A.5）。字體有 `vert` 就用字體的旋轉字形，
-/// 沒有就由內核的豎排字形回退自動側排。
-#let tw-punct-rotated = (
-  "「", "」", "『", "』", "（", "）", "［", "］", "｛", "｝", "《", "》", "〈", "〉",
-  "—", "…", "－", "﹏", "＿",
-)
-
-/// 標點墨跡實測表：`字體鍵 -> (字符 -> (cx, cy, 墨寬, 墨高))`，單位 em。
-///
-/// `cx`（頁面右為正）／`cy`（頁面下為正）是**墨跡中心相對 1em 字面框中心的偏移**，
-/// 頁面座標。量測腳本：`examples/out/tw/_measure-shift.typ` + `_measure-shift.py`
-/// （40pt、200ppi、每個字符一頁；黃色塊 = 1em 字面框）。
-///
-/// - `noto`：Noto Serif CJK TC。八個點號本來就居中，只需極小校正。
-/// - `harano`：Harano Aji Mincho（日文）。。，、．在右上角，；：？！居中。
-/// - `jhenghei`：Microsoft JhengHei UI。，在右上角，；：？！在右半、垂直居中。
-/// - `pmingliu`：PMingLiU / MingLiU（真字體的舊實測，見
-///   `examples/out/tw/_scratch/measure.md`；這台機器只裝了 ExtB 字面，量不到）。
-#let tw-punct-ink = (
-  noto: (
-    "。": (0.000, 0.005, 0.279, 0.288),
-    "，": (-0.014, -0.018, 0.162, 0.279),
-    "、": (-0.027, 0.014, 0.225, 0.234),
-    "；": (-0.005, 0.104, 0.144, 0.739),
-    "：": (0.000, 0.041, 0.135, 0.613),
-    "？": (-0.009, 0.009, 0.459, 0.784),
-    "！": (0.000, 0.009, 0.117, 0.784),
-    "．": (0.000, 0.005, 0.117, 0.108),
-    "・": (0.005, 0.005, 0.180, 0.180),
-  ),
-  harano: (
-    "。": (0.284, -0.279, 0.270, 0.279),
-    "，": (0.324, -0.252, 0.153, 0.315),
-    "、": (0.293, -0.320, 0.234, 0.234),
-    "；": (-0.005, 0.104, 0.144, 0.739),
-    "：": (0.000, 0.041, 0.135, 0.613),
-    "？": (-0.009, 0.009, 0.459, 0.784),
-    "！": (0.000, 0.009, 0.117, 0.784),
-    "．": (0.324, -0.342, 0.135, 0.135),
-    "・": (0.005, 0.005, 0.180, 0.180),
-  ),
-  jhenghei: (
-    "。": (0.009, 0.014, 0.207, 0.198),
-    "，": (0.311, -0.306, 0.144, 0.261),
-    "、": (0.000, 0.018, 0.189, 0.171),
-    "；": (-0.018, 0.180, 0.153, 0.694),
-    "：": (0.005, 0.113, 0.108, 0.559),
-    "？": (0.221, 0.005, 0.378, 0.775),
-    "！": (0.248, 0.005, 0.108, 0.775),
-    "．": (0.009, 0.014, 0.207, 0.198),
-    "・": (0.000, 0.014, 0.117, 0.108),
-  ),
-  pmingliu: (
-    "。": (0.322, -0.305, 0.259, 0.257),
-    "，": (0.389, -0.317, 0.127, 0.234),
-    "、": (0.328, -0.323, 0.247, 0.234),
-    "；": (0.000, 0.051, 0.133, 0.587),
-    "：": (0.000, -0.003, 0.482, 0.132),
-    "？": (-0.003, 0.000, 0.440, 0.796),
-    "！": (0.000, 0.000, 0.120, 0.796),
-    "．": (0.386, -0.371, 0.133, 0.126),
-  ),
-)
-
-/// 「貼角」風格的目標位置：墨跡的右上角離字面框右上角 `right` / `top` 個 em。
-///
-/// 數值取自日文襯線體（Harano Aji Mincho）直排句讀點的自然位置
-/// （`。` 的右距 0.081em、上距 0.081em），所以日文字體在 `corner` 風格下幾乎不需要位移。
-#let tw-punct-corner-margin = (right: 0.08, top: 0.08)
-
-/// 目標墨心偏移（頁面座標）：`centered` = 字面正中；`corner` = 貼右上角。
-#let tw-punct-target(style, w, h) = {
-  if style == "centered" {
-    (0.0, 0.0)
-  } else if style == "corner" {
-    (
-      0.5 - tw-punct-corner-margin.right - w / 2,
-      -(0.5 - tw-punct-corner-margin.top - h / 2),
-    )
-  } else {
-    panic("tw-punct-shift: style 只能是 \"centered\" 或 \"corner\"，得到 " + repr(style))
-  }
-}
-
-/// 由實測墨跡與目標位置算出 `core.typ` 的 `punct-shift` 用的 `(dx, dy)`（單位 em）。
-///
-/// 坐標系是**轉置空間**：`dx` 沿行向下，`dy` 向頁面左。頁面位移 `(Δcx, Δcy)` 換算成
-/// `(dx, dy) = (Δcy, -Δcx)`，所以 `(dx, dy) = (ty - cy, cx - tx)`。
-///
-/// `ink` 的值若是 2 個元素的 `(dx, dy)`（舊式 API 直接給位移表），就原樣沿用。
-#let tw-punct-shifts-for(ink, style: "centered") = {
-  let out = (:)
-  for (c, m) in ink {
-    if type(m) == array and m.len() == 2 {
-      out.insert(c, m)
-    } else {
-      let (cx, cy, w, h) = m
-      let (tx, ty) = tw-punct-target(style, w, h)
-      out.insert(c, (ty - cy, cx - tx))
-    }
-  }
-  out
-}
-
-/// 標點居中校正表（`style: "centered"`，由 `tw-punct-ink` 算出）。鍵是字體鍵。
-#let tw-punct-shifts = (
-  noto: tw-punct-shifts-for(tw-punct-ink.noto),
-  pmingliu: tw-punct-shifts-for(tw-punct-ink.pmingliu),
-  harano: tw-punct-shifts-for(tw-punct-ink.harano),
-  jhenghei: tw-punct-shifts-for(tw-punct-ink.jhenghei),
-)
-
-/// 標點位置校正的 show rule。用 `#show: tw-punct-shift.with(font: "noto")` 裝到作用域裡。
-///
-/// 只動**點號**（`tw-punct-marks.stop`）與間隔號；引號、括號、書名號、破折號、刪節號、
-/// 連接號的位置與朝向交給字體的 `vert` 字形（缺 `vert` 時由內核的豎排字形回退自動旋轉），
-/// 分隔號依 CLReq A.5 不旋轉。
-///
-/// - `font`：`tw-punct-ink` 裡的鍵（`"noto"` / `"harano"` / `"jhenghei"` / `"pmingliu"`），
-///   或直接給一張 `字符 -> (cx, cy, 墨寬, 墨高)` 的字典（頁面座標，單位 em）；
-///   舊式的 `字符 -> (dx, dy)` 位移表也照樣吃（只在 `centered` 風格下有意義）；
-///   `none` 表示不裝這個規則（`tw-book(punct: none)` 用）。
-/// - `style`：`"centered"`（預設，臺灣式：句號／逗號／頓號／冒號／分號／問號／驚嘆號居中）
-///   或 `"corner"`（日式／大陸式：點號貼字面右上角）。
-/// - `body`：作用域內剩餘內容。
-///
-/// 依據：CLReq 2.1.2（港台標點多位於字面正中；大陸直排在字面右上角）、
-/// 教育部《重訂標點符號手冊》各符號的「位置：占一個字的位置，居正中」。
-///
-/// 實作：`show regex` + `box(width: measure(it).width, move(…))`。
-///
-/// - `move` 是**塊級**元素（內核把 `move` / `scale` / `rotate` / `skew` 都包成 `BlockElem`），
-///   直接寫在行內會把後面的內容擠到下一列（實測 `田。」` 變成兩列）。所以必須包進盒子，
-///   盒寬顯式寫成標點的自然寬度。
-/// - 代價：被包住的標點**不再參與**內核的 CLReq 標點擠壓（行首 / 行末約物、連續約物）與禁則。
-///   要「挪字形但保留擠壓」需要內核提供行內字形位移原語，目前沒有。
-///
-/// 注意：`show` 規則只作用於**同一個塊內**後續的內容，所以用**一條**正則裝全部標點
-/// （舊版「每個標點裝一條」寫在 `for` 迴圈裡，規則不會外洩到迴圈外，等於沒裝）。
-#let tw-punct-shift(font: "noto", style: "centered", body) = {
-  if font == none {
-    return body
-  }
-  let ink = if type(font) == str { tw-punct-ink.at(font) } else { font }
-  let shifts = tw-punct-shifts-for(ink, style: style)
-  let keys = shifts.keys()
-  if keys.len() == 0 {
-    body
-  } else {
-    show regex(keys.map(regex-quote).join("|")): it => context {
-      let d = shifts.at(it.text, default: none)
-      if marginal-off.get() or d == none {
-        it
-      } else {
-        box(width: measure(it).width, move(dx: d.at(0) * 1em, dy: d.at(1) * 1em, it))
-      }
-    }
-    body
-  }
-}
 
 // ─────────────────────────────────────────────────────────────────────────────
 // 雙面裝：線在左、點在右
@@ -624,7 +429,6 @@
 /// - 書眉在書口（小口）側、頁碼在下方書口側：CLReq 對臺灣直排書的常見做法
 ///   （書眉也可放在天頭，傳 `header-side: "left"` / `"right"` 固定一側）。
 /// - `tcy: true`、`tcy-digits: 3`、`tcy-min-digits: 2`：CLReq 2.1.3 的「縱中橫」用於 2–3 位數字。
-/// - `punct: "noto"`：標點校正表；`none` 表示不校正（字體已提供居中字形時）。
 ///
 /// 參數：
 ///
@@ -634,7 +438,6 @@
 /// - `header` / `footer`：覆蓋書眉／頁碼（`none` 表示不要）。
 /// - `header-side` / `number-side`：`"outer"`（書口）/ `"inner"`（訂口）/ `"left"` / `"right"`。
 /// - `font`：字體候選鏈，預設 `tw-fonts`。
-/// - `punct`：見上；`punct-style`：`"centered"`（臺灣式）/ `"corner"`（日式・大陸式）。
 /// - `tcy` / `tcy-digits` / `tcy-min-digits`：自動縱中橫。
 /// - `tcy-gap`：縦中横盒子前後的間距（`core.typ` 的 `tcy-rule(gap:)`，CLReq 2.1.3 的
 ///   1/4 字寬；`h(weak: true)` 所以行首行末自動消失）。
@@ -658,11 +461,6 @@
   header-side: "outer",
   number-side: "outer",
   font: tw-fonts,
-  // 內核現在會自己把臺灣體例的點號放到 em 盒正中（CLReq 2.1.2），而且保留禁則與
-  // 標點擠壓；`tw-punct-shift` 用 box + move 挪字形，會破壞這兩者，所以預設關掉。
-  // 需要舊行為（例如內核沒帶豎排標點校正時）才顯式傳 `punct: "noto"`。
-  punct: none,
-  punct-style: "centered",
   punct-adjust: "auto",
   // 兩端對齊（CLReq 的行末調整）。嚴格字格版面（如台大本）傳 false：列內字距恆為 1em。
   justify: true,
@@ -675,7 +473,7 @@
   heading-size: 1.5em,
   heading-sub-size: 1.2em,
   heading-weight: "regular",
-  heading-font: ("FangSong", "Noto Serif CJK TC"),
+  heading-font: ("FangSong", "Noto Serif CJK TC", "Noto Serif TC"),
   heading-after: 1em,
   // 书名号：默认不替换《…》（台湾体例保留书名号）
   shuming: false,
@@ -732,9 +530,6 @@
     justify: justify,
   )
   set text(font: font)
-  // `tw-punct-shift(font: none)` 直接回傳 body，所以這裡無條件安裝（`show` 規則裝在 `if` 塊裡
-  // 不會外洩，見 `tw-punct-shift` 的說明）。
-  show: tw-punct-shift.with(font: punct, style: punct-style)
   show: tcy-rule.with(
     enable: tcy,
     digits: tcy-digits,

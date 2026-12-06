@@ -1,12 +1,5 @@
 # 竖排的最小化语言支持（韩语 / 越南语 / 汉字文化圈）
 
-调研材料：
-
-- `research/ko-vi.md`：韩语部分（A 节，规范、字体 `vert` 实测、现有软件、fork 现状与 8 条缺口）。
-  越南语部分（B）与汇总改动清单（C）未写完，实验文件在 `research/vi-0*.typ`。
-- `research/sinosphere/REPORT.md`：西夏文、契丹文、女真文、彝文、女书、蒙古文、满文、八思巴文等
-  的 Unicode 范围、行进方向、字体、现有软件支持，以及按 UCD `VerticalOrientation` 给出的改动清单。
-
 下面只列**已经落进内核**的改动和明确**没做**的部分。
 
 ## 已实现（内核 `feat/vertical-min`）
@@ -21,10 +14,11 @@
 | 越南语所有拉丁字母侧排 | `orientation_at(…, rotate_all)` | 越南语的词必须整体旋转，孤立的单字母词（如 `ý`）也要侧排 |
 | 行内装饰线 | `inline/deco.rs::decorate_vertical`、`inline/vertical.rs` | `underline` 在列的**右**侧、`overline` 在列的**左**侧、`strike` 穿过列轴；按行的 em 盒定位，upright 与 sideways 一致；可跨列断开；`evade` 在竖排下不生效 |
 | 基线位移（`#super` / `#sub`） | `inline/vertical.rs::build_vertical` | 正立字也生效：正位移往页面左，负位移往页面右（上付き在右） |
-| `columns()` 段組み | `flow/compose.rs::page_contents_vertical`、`flow/mod.rs` | 段沿 block 轴堆叠，首段在右；`separator` 沿线方向；`balanced` 可用 |
-| 竖排字形回退 | `inline/vertical.rs::is_rotated_upright` / `needs_rotation_fallback`、`inline/shaping.rs::shape_range` | 字体缺 `vert` 时，UCD `VerticalOrientation = R`/`Tr` 的字符（括号、破折号、省略号、长音符等）改判为侧排，由页面层的顺时针 90° 旋转到位 |
+| `columns()` 段組み | `flow/compose.rs::page_contents`、`flow/mod.rs` | 段沿 block 轴堆叠，首段在右；`separator` 沿线方向；`balanced` 可用 |
+| 竖排字形回退 | `inline/vertical.rs::is_rotated_upright` / `needs_rotation_fallback`、`inline/shaping.rs::shape_range` | 字体缺 `vert` 时，UCD `VerticalOrientation = R`/`Tr` 的字符（括号、破折号、省略号、长音符等）改判为侧排，由页面层的顺时针 90° 旋转到位；正立段复用首次整形的字形，相邻标点的挤压上下文不再丢失 |
+| 缺 `vert` 字体里的点号与小書き仮名位置 | `inline/vertical.rs::punct_ink_shift` | 字体没换竖排字形时，内核量字形墨迹并沿 em 盒中心镜像到右上角；`lang: zh` + `region: TW`/`HK` 时一律移到正中（CLReq 2.1.2） |
 
-验证：单元测试 10 项（朝向规则）、集成测试 3909 项全绿；横排路径零变化。
+验证：单元测试 10 项（朝向规则）、集成测试全绿；横排路径零变化。
 测试用例在 `tests/suite/layout/inline/vertical.typ`（韩文、NFD 韩文、越南语、单字符）。
 
 ## 没做（按代价排序）
@@ -36,7 +30,6 @@
 | 韩语西式标点的 1em 字框 | 宏包 | 韩文字体的 `vmtx` 给 ASCII 句号 / 逗号的竖排前进量是比例宽度（Malgun Gothic 的 `.` 只有 0.148em，换一个字重就是 1em）。宏包可以用 1em 的盒子包住 |
 | 韩语「기호 대체」（`.`→`。`、`,`→`、`、`'`→`「`） | 宏包 | Hancom Office 的做法；用 show rule 即可 |
 | 韩语按语节断行（CSS `word-break: keep-all`） | 内核 | klreq 允许「音节」或「语节」两种；typst 目前只有前者 |
-| 、。与小書き仮名在缺 `vert` 字体里的位置 | 宏包 | 内核只自动旋转 R/Tr 字符，不会把 、。从字面左下挪到竖排位置；用 `punct-shift` 校正 |
 | 韩语字间对齐 | 内核 | Hangul 不算 CJ script，不参与 `justifiables()`，只靠空格伸缩。klreq 默认就是 even-space，可接受 |
 
 ## 字体

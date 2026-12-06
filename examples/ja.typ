@@ -39,7 +39,7 @@
 // 只在三个词上插ルビ（与 `bench/latex/tools/make_ruby_corpus.py` 相同的选择），
 // 其余字节原样。show rule 必须收在作用域块里：柱 / ノンブル是横排的页边内容，
 // 也会被全局 show rule 命中（柱里的「吾輩」会带上ルビ）。
-#let paras = read("../bench/corpus/neko.txt").trim().split("\n\n")
+#let paras = read("../bench/corpus/neko.txt").replace("\r\n", "\n").trim().split("\n\n")
 #let corpus = paras.slice(1, 6).fold(paras.first(), (acc, p) => acc + parbreak() + p)
 
 #{

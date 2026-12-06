@@ -12,6 +12,6 @@
   spacing: 7pt,
 )
 
-#let paras = read("../corpus/neko.txt").trim().split("\n\n")
+#let paras = read("../corpus/neko.txt").replace("\r\n", "\n").trim().split("\n\n")
 #let body = paras.slice(1).fold(paras.first(), (acc, p) => acc + parbreak() + p)
 #body

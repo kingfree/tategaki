@@ -8,9 +8,8 @@
 //! - 行内双行小注（割注 / 夹注）：`inline-note`
 //! - 着重号 / 圏点：`emphasis-mark`
 //! - 柱 / 页码等页边内容：`marginal`
-//! - 标点位置校正：`punct-shift`
 //!
-//! 需要带竖排内核的 typst（`text(dir: ttb)`，见
+//! 需要带竖排内核的 typst（`text(writing-mode: "vertical-rl")`，见
 //! https://github.com/kingfree/typst 的 `feat/vertical-min` 分支）。
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -108,14 +107,16 @@
 
 /// 把作用域切成竖排（行自上而下、列自右向左）。
 #let tate(body) = {
-  set text(dir: ttb)
+  set text(writing-mode: "vertical-rl")
   body
 }
 
 /// 把内容「在页面上正立」：抵消页面层的顺时针 90° 旋转。
 ///
-/// 竖排下流里的所有内容最后都会被页面层顺时针转 90°，图片、图表、表格要在页面上正立
-/// 就得先逆时针转回来。`reflow: true` 让旋转后的外框参与布局。
+/// 只用于**行内**的图片 / 形状（`width` 沿行，不走流式布局，内核不会转置），以及在转置
+/// 空间里排版的容器（如 `ja-figure`）的内容。块级元素（表格 / 网格 / 列表 / 代码块 / 块级
+/// 公式）由内核按书写模式自动转置：把块内 `text(writing-mode:)` 切回横排即可，不要再包
+/// `upright`（会双重补偿）。`reflow: true` 让旋转后的外框参与布局。
 #let upright(body) = rotate(-90deg, reflow: true, body)
 
 /// 正立图片：`width` / `height` 按**页面上的**横 / 纵解释。
@@ -163,8 +164,8 @@
 /// - `registry`：字典，键是**字符**，值是 SVG 源码字符串。默认空字典 = 什么都不做，
 ///   缺字照旧由内核渲染成字体的 `.notdef`（☒ 框）并给出 warning。
 ///
-/// 竖排里的方向：实测行内 `image` 会被内核转 −90°、`upright()` 会转 180°，
-/// 只有 `rotate(90deg, reflow: true, …)` 净旋转 0°，所以这里用它保证字形正立。
+/// 竖排里的方向：SVG 本身是正立标准方向，行内 `image` 会被内核顺时针转 90°，
+/// 所以用 `upright()` 抵消，净旋转 0°。
 #let glyph-fallback(registry: (:), body) = {
   let keys = registry.keys()
   if keys.len() == 0 {
@@ -316,13 +317,13 @@
       none
     } else {
       context {
-        set text(dir: ltr, size: 0.8 * size)
+        set text(writing-mode: "horizontal-tb", size: 0.8 * size)
         header
       }
     },
     footer: if footer == auto {
       context {
-        set text(dir: ltr, size: 0.8 * size)
+        set text(writing-mode: "horizontal-tb", size: 0.8 * size)
         // 前置页（封面 / 目录）不计入正文页码：只改**显示**的数，不动计数器
         // （计数器一动，奇偶页的订口 / 小口就翻，页边内容和版框会错位）。
         // 编号 ≤ 0（前置页）时不排，避免印出「0」。
@@ -339,7 +340,7 @@
     lang: p.lang,
     region: p.region,
     size: size,
-    dir: ttb,
+    writing-mode: "vertical-rl",
     punct-adjust: punct-adjust,
   )
   // typst 的 par(spacing) 是段间「总」间距（会顶掉 leading），设成与 leading
@@ -368,8 +369,8 @@
 ///
 /// **为什么不用 `page(header:)` / `page(footer:)`**：竖排内核只转置**正文流**，页眉 / 页脚
 /// 区域仍按页面坐标横排——横排的页眉在页面上就是横着的（实测 tw 的书眉被摊开在整页宽上、
-/// ja 的两位数ノンブル也是横的）。前景里 `rotate(90deg, text(dir: ttb, …))` 才是页面上
-/// 正立的竖排（`zh-book` 一直这么做）。
+/// ja 的两位数ノンブル也是横的）。前景里用 `text(writing-mode: "vertical-rl", …)` 切到竖排，
+/// 内核会在页面前景里自动转置并转正（`zh-book` 一直这么做）。
 ///
 /// - `geom`：版面几何 `(pw:, ph:, m:, size:)`，用 `book` 的 auto 页边距公式算
 ///   （`m` 是 `(top:, bottom:, inside:, outside:)`）。
@@ -446,7 +447,7 @@
     place(top + left, dx: x, dy: y, {
       // 页边内容里的数字（页码）不要被自动縦中横规则改写。
       tcy-off.update(true)
-      rotate(90deg, reflow: true, text(dir: ttb, size: fs, c))
+      text(writing-mode: "vertical-rl", size: fs, c)
     })
   }
 }
@@ -601,7 +602,7 @@
   gap: 0pt,
   body,
 ) = {
-  // 正则在这里建一次；旧实现写在处理器里，每个匹配都重建一遍。
+  // 正则只建一次。
   let num-re = regex("^\d{" + str(min-digits) + "," + str(digits) + "}$")
   show regex(pattern): it => context {
     let t = it.text
@@ -913,9 +914,8 @@
 /// 不是右-左-右-左交错。
 ///
 /// **剩余宽度怎么量**：竖排下沿行方向 = 页面纵向，所以「本列剩余 = 版心下缘 − 当前位置」。
-/// 实测**不能**用 `layout(size => …)` 量：① `size.width` 比真实剩余短（真实文档里差 70–100pt，
-/// 注排不满本列）；② 把多段放进同一个 `layout()`（或嵌套 `layout()`）时，放不下的那段会被内核
-/// 排到**后面的正文之后**——注被正文插队，还会丢字。所以这里用位置推算，段盒子全部留在流里。
+/// 不能用 `layout(size => …)` 量：`size.width` 比真实剩余短，而且放不下的段会被排到
+/// 后面的正文之后、还会丢字。所以这里用位置推算，段盒子全部留在流里。
 ///
 /// 局限：`breakable` 只对 `str` / `(str, str)` / `units` 生效；段的切点不做禁则调整
 /// （只按字数切），段内两小列的切点才走 `split-2` 的禁则。注若被放进比版心窄的容器
@@ -1129,14 +1129,10 @@
 /// 与 `inline-note`（双行割注 / 古籍集注）的区别：注只占一个小字的高（宽），
 /// 走的是普通行内流，所以长注会像正文一样自然跨列、跨页，不需要切段。
 ///
-/// **实现（2026-12 起）**：直接用 `text(size:)` 走文本流，不再逐字装盒子。
-/// 内核把**非空行**的厚度钉在段落字号上（见 `docs/vertical-kernel.md` §7），
-/// 所以小字注既不会把列撑瘦、列距也不变，小字在列内自然居中；而注文里的标点
-/// 重新参与内核的约物挤压与**禁则**（列首不排收尾标点、列尾不排起始标点）——
-/// 旧的逐字装盒实现两样都做不到（实测 zh / ja 的注列有上百处列首孤点）。
+/// **实现**：直接用 `text(size:)` 走文本流。内核把非空行的厚度钉在段落字号上，
+/// 所以小字注不撑瘦列、列距不变，注文里的标点照常参与约物挤压与禁则。
 ///
-/// **注意**：注必须是**正文段落里的一段**，不能整段都包在 `text(size:)` 里——
-/// 整段只有注时，段落自己的字号就是注字号，列会按注字号变薄（实测列距 0.75em + 行间）。
+/// **注意**：注必须是正文段落里的一段；整段只有注时，段落字号就是注字号，列会按注字号变薄。
 /// 需要「整段都是注」时，用 `box` 或在段首放一个正文字号的空 `text` 顶住段落字号。
 ///
 /// - `body`：注文，`str`（推荐；标点按字面排）、纯文字 content（取其文字），
@@ -1152,11 +1148,9 @@
   bracket: none,
   bracket-scale: 1,
 ) = {
-  // `body` 可以是 `str`、纯文字 content，或**带行内标记的 content**（书名号 / 专名号 /
-  // 着重号 / ルビ……）。前两种取其文字走文本流；带标记的整块按注字号排。
-  //
-  // 旧版把第三种直接当成 `""`，整条注会**消失**（实测 sishu-print 的「論語無能字」
-  // 那条集注整块不见了）。`none` 在这里表示「不是纯文字」。
+  // `body` 可以是 `str`、纯文字 content，或带行内标记的 content（书名号 / 专名号 /
+  // 着重号 / ルビ……）。前两种取其文字走文本流；带标记的整块按注字号排，
+  // `none` 在这里表示「不是纯文字」。
   let s = if type(body) == str {
     body
   } else if type(body) == content and body.has("text") {
@@ -1298,45 +1292,6 @@
       }
     }
     align(x + v, pad(inner, left: pad-dict.left, right: pad-dict.right))
-  }
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-// 标点位置校正
-// ─────────────────────────────────────────────────────────────────────────────
-
-/// 标点位置校正：按字符把标点移到指定位置（竖排里主要是「点号居中」「引号贴角」）。
-///
-/// - `shifts`：字典，键是单个字符，值是 `(dx, dy)`，**单位是 em 的数字**（相对当前字号，
-///   写 `(0.5, 0)` 而不是 `(0.5em, 0em)`）。坐标系是**转置空间**：`dx` 沿行向下，
-///   `dy` 向页面左。
-/// - `body`：作用域内剩余内容。
-///
-/// 实现：`show regex` + `box(width: measure(it).width, move(…))`。
-///
-/// - `move` 是**块级**元素（内核把 `move` / `scale` / `rotate` / `skew` 都包成 `BlockElem`），
-///   直接写在行内会把后面的内容挤到下一列（实测 `あ。` 变成两列）。所以必须包进盒子，
-///   盒宽显式写成标点的自然宽度。
-/// - 代价：被包住的标点**不再参与内核的 CLReq 标点挤压**（行首 / 行末约物、连续约物）
-///   与禁则——盒子在行内是「可断」的。要「挪字形但保留挤压」需要内核提供行内字形位移原语，
-///   目前没有。
-///
-/// 注意：`show` 规则只作用于**同一个块内**后续的内容，所以这里用**一条**正则装全部标点
-/// （旧实现「每个标点装一条」写在 `for` 循环里，规则不会外泄到循环外，等于没装）。
-#let punct-shift(shifts, body) = {
-  let keys = shifts.keys()
-  if keys.len() == 0 {
-    body
-  } else {
-    show regex(keys.map(regex-quote).join("|")): it => context {
-      let d = shifts.at(it.text, default: none)
-      if d == none {
-        it
-      } else {
-        box(width: measure(it).width, move(dx: d.at(0) * 1em, dy: d.at(1) * 1em, it))
-      }
-    }
-    body
   }
 }
 

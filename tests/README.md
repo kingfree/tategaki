@@ -149,3 +149,6 @@ for entry in data.get("tests/ja.typ", []):
   （实测 1.3em）。`tests/guji.typ` 因此用**段落分隔**而不是 `\` 来量列位。
 - 编译 / eval 必须带 `--font-path <tategaki>/bench/fonts --font-path <vertical-typesetting>/fonts-local`，
   否则报 `warning: unknown font family`（只是 warning，不影响退出码）。
+- `tests/tw.typ` 断言的是 **Noto Serif CJK TC** 的字形度量：把 `NotoSerifCJKtc-Regular.otf`
+  （<https://github.com/notofonts/noto-cjk>，SIL OFL 1.1）放进 `fonts-local/`。缺这款字体时 typst 会
+  回退到别的字体，宽度断言会以「标点沿行长度 27.42pt vs 30.0pt」这类形式失败。

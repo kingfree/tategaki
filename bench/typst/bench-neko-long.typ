@@ -8,7 +8,7 @@
   font: "Harano Aji Mincho",
   lang: "ja",
   size: 10pt,
-  dir: ttb,
+  writing-mode: "vertical-rl",
   costs: (widow: 0%, orphan: 0%),
 )
 #set par(
@@ -18,6 +18,6 @@
   spacing: 7pt,
 )
 
-#let paras = read("../corpus/neko-long.txt").trim().split("\n\n")
+#let paras = read("../corpus/neko-long.txt").replace("\r\n", "\n").trim().split("\n\n")
 #let body = paras.slice(1).fold(paras.first(), (acc, p) => acc + parbreak() + p)
 #body

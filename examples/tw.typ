@@ -3,7 +3,7 @@
 //   typst-vertical compile examples/tw.typ "examples/out/tw/tw-{p}.png" --format png --ppi 200 \
 //     --root . --font-path bench/fonts --font-path ../fonts-local
 #import "../presets/tw.typ": (
-  tw-book, tw-punct-shift, tw-punct-marks, tw-xian, tw-siming, tw-shuming,
+  tw-book, tw-xian, tw-siming, tw-shuming,
   tw-zhuozhong, tw-quandian, tw-bopomofo, tw-zhuyin, tw-heading,
   tw-latin-gap, tw-figure, tw-image, tw-tcy-latin,
 )
@@ -15,8 +15,6 @@
   spread: "double",
   title: [港台繁體預設樣張],
   font: ("Noto Serif CJK TC",),
-  punct: "noto",
-  punct-style: "centered",
 )
 
 #let cell(body, w: 1em) = box(
@@ -46,17 +44,17 @@
 註解（夾注甲式）與〔乙式──破折號〕，以及《書名號乙式》〈篇名號〉；\
 「引號」『雙引號』，還有……刪節號、——破折號、臺北・臺中、臺北－左營、姓名／稱謂。
 
-#tw-heading(level: 3)[兩種風格]
+#tw-heading(level: 3)[兩種體例]
 
-臺灣式（點號居中）：\
+臺灣式（`lang: zh` + `region: TW`，點號居中）：\
 #box(width: 100%)[
-  #show: tw-punct-shift.with(font: "noto", style: "centered")
+  #set text(lang: "zh", region: "TW")
   句號。逗號，頓號、分號；冒號：問號？驚嘆號！
 ]
 
-日式・大陸式（點號貼角）：\
+日式（`lang: ja`，點號貼右上角）：\
 #box(width: 100%)[
-  #show: tw-punct-shift.with(font: "noto", style: "corner")
+  #set text(lang: "ja")
   句號。逗號，頓號、分號；冒號：問號？驚嘆號！
 ]
 

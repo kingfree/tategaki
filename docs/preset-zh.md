@@ -35,9 +35,8 @@
 
 ## 为什么书眉 / 页码画在页面前景
 
-竖排书眉是**竖排的字**，而 typst 的页眉区域是横排的——`text(dir: ttb)` 直接塞进行内会被
-压成零宽（实测字全叠在一起）。页面前景里 `rotate(90deg, reflow: true, text(dir: ttb, …))`
-才是页面上的正立竖排（实测）；`core.book` 现在有 `foreground:` 参数专门给这种情况用。
+竖排书眉是**竖排的字**，而 typst 的页眉区域是横排的。页面前景里用 `text(writing-mode: "vertical-rl", …)`
+切到竖排，内核会在前景里自动转置并转正；`core.book` 现在有 `foreground:` 参数专门给这种情况用。
 
 `core.marginal-v` 是这套的通用版（ja / tw 用它）。它**只用 `place`**、不包 100% 高的
 `block`：页面前景里放两个 100% 高的块会让整个前景溢出，实测两个块都不渲染。

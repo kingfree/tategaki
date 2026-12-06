@@ -144,7 +144,7 @@
     header: none,
     footer: none,
   )
-  set text(dir: ttb, size: font-size, punct-adjust: punct-adjust)
+  set text(writing-mode: "vertical-rl", size: font-size, punct-adjust: punct-adjust)
   if lang != auto { set text(lang: lang) }
   if region != auto { set text(region: region) }
   set par(
@@ -164,10 +164,22 @@
     up-done.update(true)
     tcy-off.update(true)
     {
-      // 正立的块是**横排**的：块内文字方向也要改回 `ltr`，否则表格 / 图版的格子是横排的、
-      // 里面的字却仍然竖着（实测）。
-      set text(dir: ltr)
-      upright(c)
+      // 块级内容由内核按书写模式自动转置：把块内改回横排，竖排流里的横排块就会在页面上
+      // 正立（否则表格的格子是横排的、里面的字却仍然竖着——实测）。
+      //
+      // 行内的图片 / 形状不走流式布局（`width` 沿行），仍要手工抵消页面层的旋转，而且必须
+      // 留在周围的书写模式里：内核一旦看到横排内容就会再转置一次，双重补偿。
+      let blocky = (
+        c.func() in (table, grid, figure, block, stack, columns, list, enum, terms, par)
+          or (c.func() == math.equation and c.block)
+          or (c.func() == raw and c.block)
+      )
+      if blocky {
+        set text(writing-mode: "horizontal-tb")
+        c
+      } else {
+        upright(c)
+      }
     }
     tcy-off.update(false)
     up-done.update(false)

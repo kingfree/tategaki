@@ -103,19 +103,6 @@
   assert-near-pt(e.at(1), 10, msg: "emphasis-mark：不撑厚行")
   assert-near-pt(e.at(0), 20, msg: "emphasis-mark：沿行 = 2 字")
 
-  // ── 标点位置校正 `punct-shift` ───────────────────────────────────────────
-  // 位移值的单位是 em 的数字（不是长度）；标点被包进显式宽度的盒子，占位仍是它的自然宽度，
-  // 行厚不变（代价：不再参与内核的标点挤压，见 `core.typ` 的说明）。
-  let plain = vmeasure[あ。]
-  let p = vmeasure(punct-shift(("。": (0.5, 0)), "あ。"))
-  measure-log("punct-plain", plain)
-  measure-log("punct-shift", p)
-  assert-near-pt(p.at(0), plain.at(0), msg: "punct-shift：占位不变")
-  assert-near-pt(p.at(1), plain.at(1), msg: "punct-shift：行厚不变")
-  // 标点不会被挤到下一列（`move` 是块级元素，不包盒子就会断列）。
-  let q = vmeasure(punct-shift(("。": (0.5, 0)), "あ。い"))
-  assert-near-pt(q.at(0), 30, msg: "punct-shift：标点仍在同一列（不撑断行）")
-
   // ── 竖排作用域 ───────────────────────────────────────────────────────────
   let inside = vmeasure[字]
   measure-log("tate", inside)

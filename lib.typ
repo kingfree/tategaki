@@ -1,6 +1,6 @@
 //! tategaki — 縦組み（竖排）宏包入口。
 //!
-//! 需要带竖排内核的 typst（`text(dir: ttb)`，见
+//! 需要带竖排内核的 typst（`text(writing-mode: "vertical-rl")`，见
 //! https://github.com/kingfree/typst 的 `feat/vertical-min` 分支）。
 //! 本包只做用户态的事，不改内核。
 //!
@@ -15,8 +15,7 @@
 //! 分层：
 //!
 //! - `core.typ`：`papers` / `presets` / `tate` / `book` / `tcy` / `tcy-rule` /
-//!   `ruby` / `side-note` / `inline-note` / `emphasis-mark` / `marginal` /
-//!   `punct-shift`。与语言无关。
+//!   `ruby` / `side-note` / `inline-note` / `emphasis-mark` / `marginal`。与语言无关。
 //! - `presets/ja.typ`：日文（JLReq）。
 //! - `presets/tw.typ`：港台繁体（CLReq / 教育部标点手册）。
 //! - `presets/guji.typ`：古籍线装书版式。

@@ -1,5 +1,5 @@
 // 内核能力的回归测试：这些断言依赖带竖排补丁的 typst（`feat/vertical-min`）。
-// 用上游 typst 编译本文件会在 `text(dir: ttb)` 处直接失败。
+// 用上游 typst 编译本文件会在 `text(writing-mode: "vertical-rl")` 处直接失败。
 #import "../core.typ": *
 #import "common.typ": *
 

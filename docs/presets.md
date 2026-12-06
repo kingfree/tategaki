@@ -23,14 +23,10 @@
 | `title-inline(body, size:, fill:)` | 标题字：字号大于正文但**列距不变**（逐字 1em 厚盒，字形向行间对称溢出）；返回行内内容，后面的正文 / 注可以接着排在同一列 |
 | `emphasis-mark(body, mark:, size:, side:)` | 着重号 / 圏点 |
 | `marginal(content:, odd:, even:, side:, binding:, indent:, gap:, v:, size:, only:)` | 柱 / 页码等页边内容，按奇偶页对齐小口或订口 |
-| `punct-shift(shifts, body)` | 按字符把标点 `move` 到指定位置（值是 `(dx, dy)`，单位 em，转置空间）。`move` 是块级元素，行内用要包进显式宽度的 `box`，代价是被包住的标点不再参与内核的标点挤压 |
 | `kinsoku-no-start` / `kinsoku-no-end` / `split-2` / `layer` / `regex-quote` | 内部辅助 |
 
-两个容易踩的点：
+容易踩的点：
 
-- `punct-shift` 用 `move`，**不改变占位宽度**；实测被包住的标点**仍会参与**内核的 CLReq 标点挤压
-  （「あ。」「あ。。」「「あ」」加不加它量到的宽度完全相同），所以它只挪字形、不影响断行与行内对齐。
-  位移值的单位是 em 的**数字**（`(0.5, 0)`，不是 `(0.5em, 0em)`）。
 - 页眉 / 页脚会继承正文的所有 show rule。要让它们不受 `tcy-rule` 影响，在页边内容外面包一层
   `context { tcy-off.update(true); marginal(...) }`。
 
@@ -61,7 +57,6 @@
 | 函数 | 说明 | 默认值与依据 |
 |---|---|---|
 | `tw-book(...)` | 繁体书籍模板 | `lang: "zh", region: "TW"`（内核据此选 CNS 标点风格）；行距下限 1.5zw（单面 1/2em；双面装传 1.625）；右装订、奇数页在左；书眉在书口侧、页码在下方书口侧；2–3 位数字縦中横 |
-| `tw-punct-shift(font:)` | 标点居中校正 | 校正表 `tw-punct-shifts`：`noto`（Noto Serif CJK TC，实测已接近居中，只需极小位移）与 `pmingliu`（PMingLiU / MingLiU，点号在字面右上，需要较大位移） |
 | `tw-zhuozhong(body)` | 着重号 | 在字**右**、1/2 字号（CLReq 双面装：线左点右） |
 | `tw-xian(body)` | 专名号 / 甲式书名号 | 行间线在字**左** |
 | `tw-bopomofo(base, reading)` | 注音符号 | 在右、1/2 字号 |
@@ -95,7 +90,7 @@
 | 校勘 | `guji-jiaochou-tuowen` / `-yanwen` / `-daowen` / `-wuzi` / `-charu`、`guji-jiaochou(where: "lanwai" | "juanmo" | "jiazhu")`、`guji-que` |
 | 抬頭 / 訓点 | `guji-taitou(kind: "line" | "space" | "shift" | "single" | "double" | "triple")`、`guji-kaeri`、`guji-okuri`、`guji-kunten` |
 | 书耳 / 牌记 / 题签 / 印章 | `guji-shuer`、`guji-shuer-face`、`guji-shuer-at`、`guji-paiji`、`guji-tiqian`、`guji-seal`、`guji-seal-at`、`guji-seal-presets`、`guji-seal-inks` |
-| 工具与常量 | `guji-hansu`、`guji-abs`、`guji-split-n`、`guji-resolve-zhu`、`guji-ink`、`guji-fonts` / `-kai` / `-song` / `-fangsong`、`guji-punct-shifts` / `guji-punct-shift` |
+| 工具与常量 | `guji-hansu`、`guji-abs`、`guji-split-n`、`guji-resolve-zhu`、`guji-ink`、`guji-fonts` / `-kai` / `-song` / `-fangsong` |
 
 几何模型：正文区宽 = `列数 × 行送 − 行间`，高 = `每列字数 × 字号`；界行按行送从版心右缘向左推，
 与内核实际排出的列位逐列对齐。**页边距要传 `auto`**（或与 `guji-geometry` 算出的值一致），
@@ -122,8 +117,8 @@
   剩余宽度用位置推算（竖排下沿行方向 = 页面纵向：本列剩余 = 版心下缘 − 当前位置）：
   实测不能用 `layout()` 量（`size.width` 偏短，且多段放进同一个 `layout()` 会被内核排到
   后面的正文之后、还会丢字）。
-- 各预设的字体链都只是候选，缺字时由 typst 按覆盖率回退；台湾式「点号居中」需要字体本身
-  提供相应字形，否则用 `punct-shift` 校正。
+- 各预设的字体链都只是候选，缺字时由 typst 按覆盖率回退。标点位置由内核按 `lang` / `region`
+  与字形墨迹校正（台湾体例点号居中，日式与大陆式贴右上角），不依赖字体是否提供居中字形。
 - 竖排下 `underline` / `overline` / `strike` 已可用（内核支持）：`underline` 在列的**右**侧、
   `overline` 在列的**左**侧、`strike` 穿过列轴，可跨列断开；`evade`（避开字形墨迹）在竖排下不生效。
   专名号 / 私名号 / 甲式书名号因此可以直接用 `overline`（`side-line`）实现。
