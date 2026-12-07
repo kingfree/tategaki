@@ -160,14 +160,27 @@ umbering（字符串）会把它遮住，
 /// - `colors`：五类标记的设色（见 `siku-colors`），`none` 保持单色。
 #let zh-marks(
   note-size: 0.75em,
-  quote-cells: 3,
+  quote-cells: auto,
   xian-color: auto,
   xian-side: "left",
   xian-stroke: 0.5pt,
   colors: none,
 ) = source-marks(
   note: (b) => as-note(zh-note-line(b, size: note-size)),
-  quote: (b) => quote-block(b, cells: quote-cells),
+  quote: (b) => {
+    if quote-cells != auto {
+      quote-block(b, cells: quote-cells)
+    } else {
+      // 引文整段低「**正文首行缩进 + 1**」格：正文默认缩 2 格，引文就是 3 格；文档自己设了 n 格
+      // （`#set par(first-line-indent: n * 1em)`）就是 n + 1 格——比正文多一格才显得是引文。
+      context {
+        let fli = par.first-line-indent
+        let amount = if type(fli) == dictionary { fli.amount } else { fli }
+        let n = if type(amount) == length { amount / 1em } else { 0 }
+        quote-block(b, cells: n + 1)
+      }
+    }
+  },
   xian: (b) => xian-mark(b, side: xian-side, stroke: xian-stroke, color: xian-color),
   colors: colors,
 )
@@ -228,6 +241,9 @@ umbering（字符串）会把它遮住，
   // 书名号：源文里的《…》换成甲式波浪线（zh 预设默认替换）
   shuming: true,
   shuming-color: auto,
+  // 正文段落首行缩进：默认**两格**（中華書局式）。`#yin` 引文单元按「首行缩进 + 1」格缩进
+  // （见 `zh-marks`）：正文缩 2 格时引文就是 3 格；文档自己设了 n 格就是 n + 1 格。
+  first-line-indent: 2em,
   body,
 ) = {
   let g = layout-geom(
@@ -279,5 +295,6 @@ umbering（字符串）会把它遮住，
     after: heading-after,
   )
   show: shuming-rule.with(enable: shuming, color: shuming-color)
+  set par(first-line-indent: first-line-indent)
   body
 }
