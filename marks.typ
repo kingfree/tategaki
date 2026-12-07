@@ -40,8 +40,11 @@
   let half = if box == "outer" { (p - em) / 2 } else { 0pt }
   let row = calc.ceil(cell / 3)
   let col = calc.rem(cell - 1, 3) + 1
-  let fx = (row - 1) * 0.5 + 0.1667
-  let fy = (3 - col) * 0.5 + 0.1667
+  // 三等分：行 / 列的中心在 1/6、1/2、5/6 处（`row` / `col` 取 1–3）。
+  // （旧实现写成 `(row - 1) * 0.5 + 0.1667`：第 2、3 行的「中心」落到 2/3、7/6，
+  //   句读号用的第 9 宫（右下）因此跑进**下一个字**的格子里、盖住后字。）
+  let fx = (row - 1) / 3 + 1 / 6
+  let fy = (3 - col) / 3 + 1 / 6
   cell-mark(
     width: 0pt,
     dx: fx * em - sz / 2 + shift * em,
