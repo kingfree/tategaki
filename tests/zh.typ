@@ -4,8 +4,9 @@
 // `typst query tests/zh.typ "<tategaki-measure>"` 读出来。
 //
 // 竖直坐标：`vmeasure` 的 `(宽, 高)` = （沿行方向, 行厚 / 列宽），单位 pt。
-#import "../presets/zh.typ": zh-heading, zh-note, zh-note-xu, zh-indent, zh-zhi
-#import "../core.typ": papers
+#import "../presets/zh.typ": zh-heading, zh-note, zh-note-xu, zh-indent, zh-marks, zh-zhi
+#import "../core.typ": papers, has-note, split-heading, title-text
+#import "../source.typ": siku-colors
 #import "common.typ": *
 
 #set page(paper: "a5", margin: 15mm)
@@ -70,4 +71,25 @@
 // ── 6. 纸张表里有大 32 开 ───────────────────────────────────────────────────
 #context {
   assert.eq(papers.d32, (140, 203))
+}
+
+// ── 7. 设色：注被 `text(fill:)` 包住后，标题规则仍要把注从标题里分出来 ──────
+//
+// `source-marks(colors:)` 用 `text(fill: …)` 包住注，结果是 `styled` 元素（既没有
+// `children` 也没有 `text`）。`has-note` 必须能看进 `child`，否则标题规则会把注
+// 当成标题文字吞掉（篇旨整条消失）。
+#context {
+  let marks = zh-marks(colors: siku-colors())
+  let h = heading(level: 2)[學而第一#(marks.zhi)[此為書之首篇，凡十六章。]]
+  let (t, rest) = split-heading(h.body)
+  assert(t == "學而第一", message: "设色后标题文字仍应只有「學而第一」")
+  assert(has-note(rest), message: "设色后的注必须仍带 note-tag")
+  assert(not has-note(t), message: "标题文字里不应有注")
+  assert(title-text(h.body) == "學而第一", message: "目录条目不应含注")
+
+  // 不设色时行为不变。
+  let plain = zh-marks()
+  let h2 = heading(level: 2)[學而第一#(plain.zhi)[此為書之首篇，凡十六章。]]
+  assert(split-heading(h2.body).at(0) == "學而第一", message: "不设色时标题文字不变")
+  assert(has-note(split-heading(h2.body).at(1)), message: "不设色时注仍在 rest 里")
 }

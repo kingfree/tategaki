@@ -1345,10 +1345,21 @@
 ///
 /// `as-note` 返回的是一个序列（`metadata` + 注内容），所以不能只看顶层标签。
 #let has-note(c) = {
-  if c.at("label", default: none) == note-tag {
+  if type(c) != content {
+    false
+  } else if c.at("label", default: none) == note-tag {
     true
+  } else if c.at("children", default: ()).any(has-note) {
+    true
+  } else if c.has("text") {
+    // `text` 元素的 body。
+    has-note(c.text)
+  } else if c.has("child") {
+    // `styled` 元素：`text(fill: …)` 这类设色包装产生的就是它（`source-marks` 设色时用），
+    // 既没有 `children` 也没有 `text`，注标签在 `child` 里。
+    has-note(c.child)
   } else {
-    c.at("children", default: ()).any(has-note)
+    false
   }
 }
 

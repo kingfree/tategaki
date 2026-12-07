@@ -733,13 +733,16 @@
 ///
 /// - `note-size`：割注字号（JLReq 3.4.2 的 1/2 偏小，文库本实际约 0.7）。
 /// - `note-bracket`：割注首尾的括弧；`none` 不加（文库本不加）。
+/// - `colors`：五类标记的设色（见 `siku-colors`），`none` 保持单色。
 #let ja-marks(
   note-size: 0.7em,
   note-bracket: none,
   quote-cells: 3,
   xian-color: auto,
+  colors: none,
 ) = source-marks(
   note: (b) => as-note(inline-note-line(b, size: note-size, bracket: note-bracket)),
   quote: (b) => quote-block(b, cells: quote-cells),
   xian: (b) => xian-mark(b, side: "right", color: xian-color),
+  colors: colors,
 )

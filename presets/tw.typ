@@ -553,8 +553,9 @@
 // ───────────────────────── 源文档标记 ─────────────────────────
 
 /// 源文档标记（见 `source-marks`）。
-#let tw-marks(note-size: 0.75em, quote-cells: 3, xian-color: auto) = source-marks(
+#let tw-marks(note-size: 0.75em, quote-cells: 3, xian-color: auto, colors: none) = source-marks(
   note: (b) => as-note(inline-note-line(b, size: note-size)),
   quote: (b) => quote-block(b, cells: quote-cells),
   xian: (b) => xian-mark(b, color: xian-color),
+  colors: colors,
 )

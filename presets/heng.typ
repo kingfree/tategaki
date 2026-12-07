@@ -3,16 +3,19 @@
 //! 横排不需要竖排内核；这一份只用宏包里与方向无关的通用件：标记件（引文缩进 /
 //! 专名号）、标题规则、缺字矢量回退。
 
-#import "../core.typ": glyph-fallback, title-inline
+#import "../core.typ": glyph-fallback, has-note, title-inline
 #import "../marks.typ": quote-block, xian-mark
 #import "../source.typ": source-marks
 
 /// 源文档标记：注一律作**脚注**（按页重新编号），标题体里的注也一样——内核原生
 /// 支持标题里的脚注，注落在页脚、目录条目与 PDF 书签里只留标题文字。
-#let heng-marks(note-size: 0.85em, quote-cells: 3, xian-color: auto) = source-marks(
+#let heng-marks(note-size: 0.85em, quote-cells: 3, xian-color: auto, colors: none) = source-marks(
   note: (b) => footnote(text(size: note-size, b)),
   quote: (b) => quote-block(b, cells: quote-cells),
   xian: (b) => xian-mark(b, color: xian-color),
+  colors: colors,
+  // 脚注内容会被 typst 搬到页脚，外层 `text(fill:)` 跟不过去，得连内容一起设色。
+  tint-body: true,
 )
 
 /// 标题规则：卷题 / 序题（`= `）与篇题（`== `）各一套字号，标题后留 `after`。
@@ -25,7 +28,7 @@
   let kids = it.body.at("children", default: (it.body,))
   text(size: base, {
     for k in kids {
-      if k.func() == text {
+      if k.func() == text and not has-note(k) {
         title-inline(k.at("text", default: ""), size: sz, weight: "bold")
       } else {
         k

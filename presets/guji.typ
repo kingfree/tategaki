@@ -2237,11 +2237,13 @@
 /// - 夹注两小列**齐头**（`row-align: "start"`，古籍夹注体例）；放不下时按「本列剩余」切段
 ///   （`inline-note` 按列切段、段间由行分割器断行），每段内先右小列、后左小列。
 /// - `xian-color`：专名号颜色，默认与句读同色（朱）。
+/// - `colors`：五类标记的设色（见 `siku-colors`），`none` 保持单色。
 #let guji-marks(
   note-size: 0.5em,
   note-bracket: none,
   quote-cells: 3,
   xian-color: guji-zhu-default,
+  colors: none,
 ) = source-marks(
   note: (b) => as-note({
     // 纯文字注：两小列**居中**；放不下时按本列剩余切段、段间由行分割器换列（不另起一列）。
@@ -2275,4 +2277,5 @@
   }),
   quote: (b) => quote-block(b, cells: quote-cells),
   xian: (b) => xian-mark(b, color: xian-color),
+  colors: colors,
 )

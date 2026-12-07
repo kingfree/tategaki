@@ -157,16 +157,19 @@ umbering（字符串）会把它遮住，
 /// - `note-size`：集注字号（单行小注）。
 /// - `quote-cells`：`#yin` 引文单元整段低几格。
 /// - `xian-color` / `xian-side` / `xian-stroke`：专名号的颜色 / 侧别 / 线型。
+/// - `colors`：五类标记的设色（见 `siku-colors`），`none` 保持单色。
 #let zh-marks(
   note-size: 0.75em,
   quote-cells: 3,
   xian-color: auto,
   xian-side: "left",
   xian-stroke: 0.5pt,
+  colors: none,
 ) = source-marks(
   note: (b) => as-note(zh-note-line(b, size: note-size)),
   quote: (b) => quote-block(b, cells: quote-cells),
   xian: (b) => xian-mark(b, side: xian-side, stroke: xian-stroke, color: xian-color),
+  colors: colors,
 )
 
 /// 章旨（「右經一章……」「右傳之N章……」）：另起一列、低 2 格、与經文同字号。
