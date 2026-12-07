@@ -941,6 +941,7 @@
   open: true,
   close: true,
   units: none,
+  zero-width: (),
 ) = {
   // 内部：把两行小字装成一个**不可断**的盒。
   //
@@ -1066,7 +1067,8 @@
       } else {
         page.height - m-bot - here().position().y - 0.5pt
       }
-      let out = ()
+      // 先算各段取多少个单位。
+      let takes = ()
       let i = 0
       let need-open = open // 开括弧还没排
       let fresh = false // 已经让出本列：之后按整列行长切
@@ -1087,6 +1089,33 @@
           }
         }
         let take = int(calc.min(2 * cols, total - i))
+        takes.push(take)
+        i += take
+        fresh = true
+      }
+      // 末段若整段都是**零宽**单位（标点被句读规则换成零宽标记 / 丢掉），单排出来就是一个悬在空列
+      // 里的圈点——并回上一段（零宽，不占地方），标记仍贴着它前面的字。
+      // 零宽由调用方给的 `zero-width` 字符集判定（不做 `measure`：整书编译会慢一个量级）。
+      if takes.len() >= 2 and zero-width.len() > 0 {
+        let last-take = takes.pop()
+        let prev-take = takes.pop()
+        let tail = items.slice(total - last-take, total)
+        let all-zero = tail.all(u => {
+          let s = if type(u) == str { u } else if type(u) == content and u.has("text") { u.text } else { none }
+          s != none and zero-width.contains(s)
+        })
+        if all-zero {
+          takes.push(prev-take + last-take)
+        } else {
+          takes.push(prev-take)
+          takes.push(last-take)
+        }
+      }
+      // 再逐段排出：段间强制换列（同一列里叠放两段会让「右小列整列 → 左小列整列」的读法串错）。
+      let out = ()
+      let i = 0
+      let need-open = open
+      for take in takes {
         let chunk = items.slice(i, i + take)
         let last = i + take >= total
         let pair = if units != none {
@@ -1095,11 +1124,9 @@
           split-2(chunk.join(), no-start: no-start, no-end: no-end)
         }
         out.push(note-box(..pair, o: need-open, c: last and close))
-        // 段间强制换列：同一列里叠放两段会让「右小列整列 → 左小列整列」的读法串错。
         if not last { out.push(linebreak()) }
         need-open = false
         i += take
-        fresh = true
       }
       out.join()
     }
