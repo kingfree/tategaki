@@ -164,8 +164,10 @@
 /// - `registry`：字典，键是**字符**，值是 SVG 源码字符串。默认空字典 = 什么都不做，
 ///   缺字照旧由内核渲染成字体的 `.notdef`（☒ 框）并给出 warning。
 ///
-/// 竖排里的方向：SVG 本身是正立标准方向，行内 `image` 会被内核顺时针转 90°，
-/// 所以用 `upright()` 抵消，净旋转 0°。
+/// 方向：SVG 本身是正立标准方向。**竖排**（`vertical-rl` / `vertical-lr`）里行内
+/// `image` 会被内核顺时针转 90°，用 `upright()` 抵消，净旋转 0°；**横排**
+/// （`horizontal-tb`，含竖排里嵌的横排段）内核不转，再包 `upright()` 反而会逆时针转
+/// 90°，所以按当前书写模式分支。
 #let glyph-fallback(registry: (:), body) = {
   let keys = registry.keys()
   if keys.len() == 0 {
@@ -177,9 +179,16 @@
       it
     } else {
       // `rotate` 是**块级**元素，直接放在行内会强制换列；包进 `box` 才是行内。
-      // 方向：SVG 文件本身是正立标准方向；竖排下 `upright()`（逆时针 90°）净旋转 0°，
-      // `rotate(90deg, …)` 反而会转成 180° 倒置。
-      box(upright(image(bytes(svg), format: "svg", width: 1em, height: 1em)))
+      // `text.writing-mode` 是样式相关值，只能在 `context` 里读。
+      context {
+        let img = image(bytes(svg), format: "svg", width: 1em, height: 1em)
+        if text.writing-mode == "horizontal-tb" {
+          box(img)
+        } else {
+          // 竖排：`upright()`（逆时针 90°）净旋转 0°；`rotate(90deg, …)` 会转成 180° 倒置。
+          box(upright(img))
+        }
+      }
     }
   }
   body
