@@ -409,6 +409,7 @@
   indent: 0pt,
   dy: auto,
   only: none,
+  horizontal: false,
 ) = context {
   let p = counter(page).get().first()
   let is-odd = calc.odd(p)
@@ -453,11 +454,22 @@
     // **不能**包 `block(width: 100%, height: 100%)`：页面前景里放两个 100% 高的块会让
     // 整个前景溢出页面，实测两个块**都**不渲染（tw 的书眉 + 页码同时消失就是这个原因；
     // ja 的奇数页「柱 + ノンブル」同理）。`place` 是 out-of-flow，直接放在前景里即可。
-    place(top + left, dx: x, dy: y, {
-      // 页边内容里的数字（页码）不要被自动縦中横规则改写。
-      tcy-off.update(true)
-      text(writing-mode: "vertical-rl", size: fs, c)
-    })
+    if horizontal {
+      // 横排（阿拉伯数字页码）：页边里水平居中——整条页边作宽度，`align(center)` 居中。
+      let mw = if left-side { ml } else { mr }
+      let x0 = if left-side { indent } else { geom.pw - mr - indent }
+      place(top + left, dx: x0, dy: y, box(width: mw, align(center, {
+        // 页边内容里的数字（页码）不要被自动縦中横规则改写。
+        tcy-off.update(true)
+        text(writing-mode: "horizontal-tb", size: fs, c)
+      })))
+    } else {
+      place(top + left, dx: x, dy: y, {
+        // 页边内容里的数字（页码）不要被自动縦中横规则改写。
+        tcy-off.update(true)
+        text(writing-mode: "vertical-rl", size: fs, c)
+      })
+    }
   }
 }
 
@@ -528,6 +540,7 @@
   number-indent: 0pt,
   number-size: none,
   number-dy: auto,
+  number-horizontal: auto,
   page-offset: 0,
   extra: none,
 ) = context {
@@ -556,6 +569,17 @@
     none
   }
   if number and foot != none {
+    // `auto` = 页码是**阿拉伯数字**时横排（页边空间足够，数字横排更好读）；汉字数字
+    // （`numbering("〇", n)` / `cn-pos`）仍竖排。预设可以传 `true` / `false` 强制。
+    let foot-str = if type(foot) == str {
+      foot
+    } else if type(foot) == content and foot.has("text") {
+      foot.text
+    } else {
+      none
+    }
+    let digits = foot-str != none and foot-str.clusters().all(c => c in "0123456789")
+    let horiz = if number-horizontal == auto { digits } else { number-horizontal }
     marginal-v(
       geom,
       content: foot,
@@ -564,6 +588,7 @@
       indent: number-indent,
       size: number-size,
       dy: number-dy,
+      horizontal: horiz,
     )
   }
   if extra != none { extra }
