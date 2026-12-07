@@ -944,21 +944,29 @@
   cell: 9,
   box: "inner",
   shift: -1,
-) = gong(
-  context {
-    let c = guji-resolve-zhu(color)
-    if kind == "dot" {
-      circle(radius: size * 0.34, fill: c)
-    } else {
-      circle(radius: size / 2, stroke: stroke + c)
-    }
-  },
-  cell: cell,
-  box: box,
-  // `gong` 用外径把标记中心对到宫格中心：读号的实际外径是 `size × 0.68`。
-  size: if kind == "dot" { size * 0.68 } else { size },
-  shift: shift,
-)
+) = context {
+  let c = guji-resolve-zhu(color)
+  let g = guji-geom.get()
+  // 夹注里两小列紧挨着、没有行间空白：按九宫定位放在格内。
+  let in-note = g != none and text.size < g.size * 0.9
+  let lead = if g == none { 0.64em } else { g.lead }
+  // 标记的**外径**（圈含线粗；读号的实际外径是 `size × 0.68`）。正文里封顶到行间空白装得下的
+  // 宽度——圈带线粗比行间（行送的一半）略宽，不封顶就会压到字。
+  let m0 = guji-abs(if kind == "dot" { size * 0.68 } else { size + stroke })
+  let m = if in-note { m0 } else { calc.min(m0, guji-abs(lead / 2 - 0.4pt)) }
+  let mark = if kind == "dot" {
+    circle(radius: m / 2, fill: c)
+  } else {
+    circle(radius: m / 2 - guji-abs(stroke) / 2, stroke: stroke + c)
+  }
+  if in-note {
+    gong(mark, cell: cell, box: box, size: m, shift: shift)
+  } else {
+    // 正文：标记放在**字面框右侧的行间空白里**（居中），不压字；底缘贴在上一格底边上方 0.1pt，
+    // 行尾的句读不会掉到栏外。
+    gong(mark, cell: cell, box: box, size: m, dx: -(m + 0.1pt), dy: -((lead / 2 - m) / 2 + m))
+  }
+}
 
 /// 句读：把现代标点换成传统句读号（句＝小圈，读＝小点），落在上一字右下，不占整格。
 ///

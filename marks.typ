@@ -33,7 +33,7 @@
 /// - `size`：标记外径（用来把标记中心对到宫格中心）。
 /// - `pitch`：行送（外宫用）。
 /// - `shift`：沿行方向偏移几格（负数 = 往上一个字；句读落在**上一字**的右下就传 `-1`）。
-#let gong(mark, cell: 5, box: "inner", size: 0.32em, pitch: 1.7em, shift: 0) = context {
+#let gong(mark, cell: 5, box: "inner", size: 0.32em, pitch: 1.7em, shift: 0, dx: auto, dy: auto) = context {
   let em = text.size
   let sz = em-abs(size)
   let p = em-abs(pitch)
@@ -47,8 +47,10 @@
   let fy = (3 - col) / 3 + 1 / 6
   cell-mark(
     width: 0pt,
-    dx: fx * em - sz / 2 + shift * em,
-    dy: -half + fy * (em + 2 * half) - sz / 2,
+    // `dx` / `dy` 给了就按它们摆：`dx` 是沿行方向（负数 = 往上一格），
+    // `dy` 是跨行方向从字面框右缘往左的偏移（负数 = 摆进右侧的行间空白）。
+    dx: if dx == auto { fx * em - sz / 2 + shift * em } else { em-abs(dx) },
+    dy: if dy == auto { -half + fy * (em + 2 * half) - sz / 2 } else { em-abs(dy) },
     mark,
   )
 }
