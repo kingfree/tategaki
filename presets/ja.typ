@@ -650,6 +650,9 @@
   heading-weight: "regular",
   heading-font: ("MS Gothic", "Noto Sans CJK JP", "Meiryo"),
   heading-after: 1em,
+  // 标题块与后文之间的空隙（竖排里是**列间**的空隙）。`auto` = 1em 与正文段落间隙
+  // （`par.spacing`）取大者——标题与正文的间隙至少不小于段落间隙。
+  heading-below: auto,
   // 书名号：日文体例保留《…》
   shuming: false,
   shuming-color: auto,
@@ -707,15 +710,34 @@
     foreground: fore,
   )
   show: tcy-rule.with(enable: tcy, digits: tcy-digits)
-  show heading: it => heading-rule(
-    it,
-    base: font-size,
-    size: heading-size,
-    sub-size: heading-sub-size,
-    weight: heading-weight,
-    font: heading-font,
-    after: heading-after,
-  )
+  // 标题：顶格（不吃段落首行缩进）+ 与后文之间留 `heading-below` 的列间空隙。
+  show heading: it => context {
+    let below = if heading-below == auto {
+      // `measure` 在竖排下的 `width` 是沿行长度；「口」的沿行长度正好是当前 1em。
+      let em = measure([口]).width
+      let sp = par.spacing
+      if type(sp) == length and sp > em { sp } else { em }
+    } else {
+      heading-below
+    }
+    block(
+      // 标题**前面**不留额外空隙（保持原来的行内流行为），只给后文留 `below`。
+      above: 0pt,
+      below: below,
+      {
+        set par(first-line-indent: 0em)
+        heading-rule(
+          it,
+          base: font-size,
+          size: heading-size,
+          sub-size: heading-sub-size,
+          weight: heading-weight,
+          font: heading-font,
+          after: heading-after,
+        )
+      },
+    )
+  }
   show: shuming-rule.with(enable: shuming, color: shuming-color)
   // `set` 规则只作用于**同一个块内**后续的内容：装在 `if` 块里（块内没有后续内容）不会外泄，
   // 所以 `body` 要放在各自的块里。
