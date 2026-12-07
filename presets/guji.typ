@@ -1651,7 +1651,18 @@
   let sz = guji-abs(size)
   let pd = guji-abs(pad)
   let t = guji-vtext(body, size: sz, fill: fill)
-  let th = measure(t).width // 竖排文字在横排坐标系里的宽度（= 列宽）
+  // 列宽 = 各字组在竖排里的**块向**尺寸（= 横向占位）的最大值，至少 1em。
+  //
+  // 不能直接 `measure(t).width`：在 `guji-book`（竖排上下文）里量整段竖排文字，
+  // 量到的是**区域行长**（实测 360pt），签条会被撑到几乎整页宽；逐字组量再取最大值则稳定。
+  // 横排上下文里横向占位是 `.width`，竖排上下文里是 `.height`。
+  let vertical = text.writing-mode != "horizontal-tb"
+  let th = guji-atoms(body)
+    .map(g => {
+      let m = measure(text(writing-mode: "vertical-rl", size: sz, g.join()))
+      if vertical { m.height } else { m.width }
+    })
+    .fold(sz, calc.max)
   let core = align(center + horizon, t)
   // 宽度要显式算：前景里 `width: auto` 会铺满整页。
   let w = if width == auto { th + (if double { 3 } else { 2 }) * pd } else { width }
