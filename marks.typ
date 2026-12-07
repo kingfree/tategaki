@@ -183,6 +183,7 @@
   font: none,
   after: 1em,
   indent: 0,
+  stroke: none,
 ) = {
   let (t, rest) = split-heading(it.body)
   let d = it.at("depth", default: 1)
@@ -191,6 +192,8 @@
     if indent > 0 { box(width: indent * 1em, height: 0pt) }
     let head = title-inline(t, size: sz, weight: weight)
     if font != none { head = text(font: font, head) }
+    // 字体没有粗体字重时（`weight: "bold"` 落空）用描边加粗；`none` = 不描。
+    if stroke != none { head = text(stroke: stroke, head) }
     head
     box(width: after, height: 0pt)
     in-heading.update(true)

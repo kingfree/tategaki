@@ -238,6 +238,11 @@ umbering（字符串）会把它遮住，
   heading-weight: "bold",
   heading-font: none,
   heading-after: 1em,
+  // 标题描边：本机字体只有 Regular（没有粗体字重），`weight: "bold"` 会落空，用描边加粗。
+  heading-stroke: 0.35pt,
+  // 标题块与后文之间的空隙（竖排里是**列间**的空隙；`heading-after` 是标题字与标题体内
+  // 的注之间的行内空隙）。
+  heading-below: 1em,
   // 书名号：源文里的《…》换成甲式波浪线（zh 预设默认替换）
   shuming: true,
   shuming-color: auto,
@@ -285,14 +290,22 @@ umbering（字符串）会把它遮住，
   )
   // `set` 只作用于同一个块内后续内容，所以放在 `book` 的 body 前面即可。
   set text(font: font)
-  show heading: it => heading-rule(
-    it,
-    base: font-size,
-    size: heading-size,
-    sub-size: heading-sub-size,
-    weight: heading-weight,
-    font: heading-font,
-    after: heading-after,
+  // 标题：顶格（不吃段落首行缩进）+ 描边加粗 + 与后文之间留 `heading-below` 的列间空隙。
+  show heading: it => block(
+    below: heading-below,
+    {
+      set par(first-line-indent: 0em)
+      heading-rule(
+        it,
+        base: font-size,
+        size: heading-size,
+        sub-size: heading-sub-size,
+        weight: heading-weight,
+        font: heading-font,
+        after: heading-after,
+        stroke: heading-stroke,
+      )
+    },
   )
   show: shuming-rule.with(enable: shuming, color: shuming-color)
   set par(first-line-indent: first-line-indent)
