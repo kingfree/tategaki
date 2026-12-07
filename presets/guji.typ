@@ -2150,7 +2150,16 @@
       let last = if seals.filter(s => s.page == "last").len() > 0 { counter(page).final().first() } else { none }
       let mine = seals.filter(s => (if s.page == "last" { last } else { s.page }) == pg)
       let furn = query(<guji-furniture>).map(e => e.value).filter(it => it.page == pg)
-      if mine.len() > 0 or furn.len() > 0 or shuer != none {
+      // 目录两带之间的分隔线：本页各条目起点的纵坐标（同一带内相同，两带各一个值），
+      // 取下栏起点减去半个栏间距。`toc` 把条目起点与栏间距登记成 `<tategaki-toc-entry>` /
+      // `<tategaki-toc-info>`。
+      let toc-ys = query(<tategaki-toc-entry>)
+        .map(e => e.location())
+        .filter(l => l.page() == pg)
+        .map(l => l.position().y)
+      let toc-info = query(<tategaki-toc-info>).map(e => e.value)
+      let has-toc = toc-ys.len() > 0 and toc-info.len() > 0
+      if mine.len() > 0 or furn.len() > 0 or shuer != none or has-toc {
         let f = guji-frame-now(g, margin: m, banxin: has-bx, banxin-side: banxin-side)
         block(width: 100%, height: 100%, {
           set text(writing-mode: "horizontal-tb")
@@ -2173,6 +2182,11 @@
             } else {
               place(top + left, dx: it.x, dy: it.y, it.body)
             }
+          }
+          // 目录两带之间的分隔线：按**版框内缘**画满（与界行一样顶格），不按两带内容的范围。
+          if has-toc {
+            let gy = calc.max(..toc-ys) - toc-info.first().gutter / 2
+            place(top + left, dx: f.fx0, dy: gy, line(length: f.fx1 - f.fx0, stroke: 0.4pt + black))
           }
           for s in mine {
             place(

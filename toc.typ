@@ -45,16 +45,22 @@
 /// 一条目录条目：标题文字 + 引导点（`it.fill`）+ 页码，包成指向正文的链接。
 ///
 /// 缩进 / 前缀交给内核的 `it.indented` / `it.prefix`，这里只换标题文字与页码。
-#let toc-entry(it, page, entry-size: 0.9em, font: none, fill: auto, number-dir: "auto") = link(
+#let toc-entry(it, page, entry-size: 0.9em, font: none, fill: auto, number-dir: "auto", lead: 0pt) = link(
   it.element.location(),
-  it.indented(it.prefix(), {
+  it.indented(it.prefix(), box(width: 100% - lead, {
     set text(size: entry-size)
     if font != none { set text(font: font) }
+    // 登记条目行首：guji 的前景按本页下栏的行首（减半个栏间距）画两带之间的分隔线。
+    [#metadata(none) <tategaki-toc-entry>]
+    // 行首间隙 `lead`；行尾的同样间隙由外层 `box(width: 100% - lead)` 给出。
+    // （行尾直接写 `h(-lead)` 会被行分割器当行尾空白丢掉，实测下栏会溢出版框；
+    // `block(inset: (top:, bottom:))` 在竖排里不沿行方向，间隙会消失。）
+    h(lead)
     title-text(it.element.body)
     let filler = if fill == auto { it.fill } else { fill }
     if filler != none { box(width: 1fr, filler) } else { h(1fr) }
     toc-number(page, number-dir)
-  }),
+  })),
 )
 
 /// 目录。
@@ -92,6 +98,7 @@
   font: none,
   fill: auto,
   number-dir: "auto",
+  lead: auto,
 ) = {
   let ind = if indent == auto { entry-size } else { indent }
   set columns(gutter: gutter)
@@ -104,17 +111,31 @@
       offset
     }
     let pg = num(it.element.location().page() - off)
-    let entry = toc-entry(it, pg, entry-size: entry-size, font: font, fill: fill, number-dir: number-dir)
+    // 起始间隙：行首加 `lead`、行尾减掉同样的量（行长度不变）。上下两栏（竖排）时
+    // 上栏顶格、下栏带半个栏间距，两栏观感不一致；这样两栏的文字都从同一个间隙起，
+    // 分隔线两侧的空白也相等。**不判断「哪条是本栏第一条」**——那要看排版结果，
+    // 而间隙又会影响排版，会反馈成环（实测 `state` 不收敛）。
+    let ld = if lead == auto {
+      if count > 1 and text.writing-mode != "horizontal-tb" { gutter / 2 } else { 0pt }
+    } else {
+      lead
+    }
+    let entry = toc-entry(it, pg, entry-size: entry-size, font: font, fill: fill, number-dir: number-dir, lead: ld)
     // 条目之间的块间距：`auto` 沿用 outline 自带的 `above` = 段内行距（竖排里
     // 每个条目正好占一个行送、落在界行上）；给数值则用它（`0pt` = 一字一格紧排）。
-    if entry-spacing == auto {
-      set block(below: 0pt)
-      entry
+    let spaced = if entry-spacing == auto {
+      { set block(below: 0pt); entry }
     } else {
-      set block(above: entry-spacing, below: 0pt)
-      entry
+      { set block(above: entry-spacing, below: 0pt); entry }
     }
+    spaced
   }
+  // 登记栏间距（绝对值）：前景画分隔线时要减半个栏间距。
+
+  // 标题（`目　錄`）不加行首间隙：它是 heading，正文按纯文本重排，实测 `h()` / `box()`
+  // 都无效；标题是独立一列，与两带的条目无关。
+  // 登记栏间距（绝对值）：前景画分隔线时要减半个栏间距。
+  context [#metadata((gutter: gutter.abs + gutter.em * text.size)) <tategaki-toc-info>]
   outline(
     title: title,
     depth: calc.max(..levels),
