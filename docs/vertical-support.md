@@ -17,20 +17,28 @@
 | `columns()` 段組み | `flow/compose.rs::page_contents`、`flow/mod.rs` | 段沿 block 轴堆叠，首段在右；`separator` 沿线方向；`balanced` 可用 |
 | 竖排字形回退 | `inline/vertical.rs::is_rotated_upright` / `needs_rotation_fallback`、`inline/shaping.rs::shape_range` | 字体缺 `vert` 时，UCD `VerticalOrientation = R`/`Tr` 的字符（括号、破折号、省略号、长音符等）改判为侧排，由页面层的顺时针 90° 旋转到位；正立段复用首次整形的字形，相邻标点的挤压上下文不再丢失 |
 | 缺 `vert` 字体里的点号与小書き仮名位置 | `inline/vertical.rs::punct_ink_shift` | 字体没换竖排字形时，内核量字形墨迹并沿 em 盒中心镜像到右上角；`lang: zh` + `region: TW`/`HK` 时一律移到正中（CLReq 2.1.2） |
+| `vertical-lr`（蒙古文 / 满文 / 八思巴文，列自左向右） | `flow/*`、`inline/vertical.rs` | 页面变换是沿主对角线的镜像；正立段用镜像组、侧排段与行内非文本项用 `flip_y`；装饰线随镜像换边；`binding` 默认 `left` |
+| 契丹小字断行 | 回归测试 `vertical-khitan` | UCD `LineBreak.txt` 把契丹小字归为 `AL`，WG2 N4943 的簇模型要求簇内不可断、簇间用空格——现有行为已符合规范，只补回归测试 |
+| 韩语语节断行 | `text(word-break:)`、`inline/linebreak.rs` | `normal`（默认，글자 단위）/ `keep-all`（어절 단위，klreq 7.1.1）；竖排韩语另按 klreq 7.1.2 / 7.1.3 与 CSS WG #14627 过滤断点（行首 / 行尾禁则，标点与符号不与相邻韩文或汉字拆开） |
+| 韩语标点 1em 字框与字间对齐 | `inline/shaping.rs::apply_korean_vertical_rules` | 竖排韩语的全角标点锁定为整格，不做断行与两端对齐的压缩（klreq 4.1.2）；行调整时不在括号 / 句读点 / 中点 / ？！/ 连字符 / 全角空格前后加宽（klreq 7.2.2） |
+| 韩语符号替代（기호 대체） | `inline/korean.rs`、`inline/shaping.rs::shape_segment` | 竖排把半角 `,` `.` 与弯引号 `“”‘’` 替换为 `、` `。` 与 `「」『』`（klreq 6.1.2 / 6.1.3），整形前完成（替换后走字体 `vert`），文本层保留原字符 |
+| 竖排独立度量层 | `inline/vmetrics.rs` | 字体 `vmtx` / `VORG` 优先；缺失或前进量不可用时合成 1em 字框（CSS Writing Modes 3 要求合成，启发式由实现自定） |
 
-验证：单元测试 10 项（朝向规则）、集成测试全绿；横排路径零变化。
-测试用例在 `tests/suite/layout/inline/vertical.typ`（韩文、NFD 韩文、越南语、单字符）。
+验证：单元测试（朝向规则、klreq 标点分类、竖排度量）、集成测试全绿；横排路径零变化。
+测试用例在 `tests/suite/layout/inline/vertical.typ`（韩文、NFD 韩文、越南语、单字符、韩语四项、合成度量）。
 
-## 没做（按代价排序）
+## 没做
 
-| 项 | 代价 | 说明 |
-|---|---|---|
-| 蒙古文 / 满文 / 八思巴文的「列自左向右」（vertical-lr） | 40–70 行，3 个文件 | 需要页面层转置 + 字形层两个补偿变换 + 行内盒翻转；只改旋转方向会把字形镜像。方案见 sinosphere 报告 M3 |
-| 契丹小字断行 | ~10 行 | UAX #14 把契丹小字归为 `AL`（不可字间断行），长文会溢出版心；需要按 `ID` 补断点（报告 M4） |
-| 韩语西式标点的 1em 字框 | 宏包 | 韩文字体的 `vmtx` 给 ASCII 句号 / 逗号的竖排前进量是比例宽度（Malgun Gothic 的 `.` 只有 0.148em，换一个字重就是 1em）。宏包可以用 1em 的盒子包住 |
-| 韩语「기호 대체」（`.`→`。`、`,`→`、`、`'`→`「`） | 宏包 | Hancom Office 的做法；用 show rule 即可 |
-| 韩语按语节断行（CSS `word-break: keep-all`） | 内核 | klreq 允许「音节」或「语节」两种；typst 目前只有前者 |
-| 韩语字间对齐 | 内核 | Hangul 不算 CJ script，不参与 `justifiables()`，只靠空格伸缩。klreq 默认就是 even-space，可接受 |
+| 项 | 说明 |
+|---|---|
+| 韩语符号替代的边界 | 只替换跟在韩文 / 汉字 / 标点之后的句读点与引号；拉丁短语内部的 `,` `.` 与撇号、小数点 / 千分位、侧排（旋转）run 内的半角标点不替换 |
+| 韩语「基字与上 / 下标之间不加宽」 | klreq 7.1.4；上 / 下标是独立的整形 run，跨 run 的边界加宽没有处理 |
+| 竖排内的 RTL 文本 | 不做双向重排，按逻辑顺序自上而下排列 |
+| 装饰线的 `evade` | 竖排下不生效，线总是连续的 |
+| 脚注 / 浮动体 / 页边行号 | 沿 block 轴放置，未做竖排专用版式 |
+| 行取り（标题占 N 行） | 仍在宏包层（`ja-heading`），内核没有 `block(lines:)` 原语 |
+| 合并的縦中横段 | 不画装饰线 |
+| HTML 导出 | 竖排下直接报错（PDF / PNG / SVG 正常） |
 
 ## 字体
 

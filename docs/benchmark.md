@@ -17,8 +17,9 @@
    LuaLaTeX 路线 2.8–6.0 s。（typst 在 Windows、LaTeX 在 WSL，操作系统不同，仅作量级参考。）
 6. **文本提取**：typst PDF 的内容流顺序就是阅读顺序（PyMuPDF / `pdftotext -raw` 均为
    「吾輩は猫である。名前はまだ無い。…」）；但 poppler 的 `-raw` 会把每个字单独成行。
-7. **缺口**：内核不含縦中横 / ルビ / 割注（宏包 `tategaki` 用 `rotate` + `stack` + `box` 提供了
-   縦中横与ルビ的近似）；行内装饰不绘制；HTML 导出不支持；竖排内 RTL 文本不重排。
+7. **缺口**：内核不含ルビ / 割注（宏包 `tategaki` 用 `rotate` + `stack` + `box` 提供了近似）；
+   縦中横已进内核（`text(combine-upright:)`），行内装饰线也已由内核绘制；HTML 导出不支持；
+   竖排内 RTL 文本不重排。
 
 ## 1. 规格（两边完全相同）
 
@@ -124,7 +125,8 @@ typst 要求它与末行同页，剩余空间不够（需要 27bp，剩 24bp）�
 
 两边都按 JIS 惯例把 2 位以上的拉丁词、数字整体顺时针转 90°，不做縦中横。
 逐字 origin 的差异：LuaTeX 系 max\|dx\| = 0.005bp，pTeX 系 0.241bp（基线落点不同）；
-y 方向 2.6–10bp（U+3000 拉伸与 run 长度差异）。内核不提供縦中横，宏包提供 `#tcy`。
+y 方向 2.6–10bp（U+3000 拉伸与 run 长度差异）。縦中横内核已提供（`text(combine-upright:)`），
+宏包另提供带守卫与 `fit` 选项的 `#tcy`。
 
 ## 7. 文本提取
 
