@@ -2450,6 +2450,13 @@
   show heading: it => guji-heading-rule(it, base: font-size)
   show: circle-rule.with(color: zhu)
 
+  // 中西文之间的空格按**半角**（0.5em）排：竖排里 ASCII 空格的沿行推进量是整格（实测 1em），
+  // 中西文之间留整格太宽。只动「汉字 ↔ 西文」两侧的空格，西文词与词之间的空格不变。
+  show regex("[\u{4E00}-\u{9FFF}\u{3400}-\u{4DBF}] [\u{0021}-\u{007E}]|[\u{0021}-\u{007E}] [\u{4E00}-\u{9FFF}\u{3400}-\u{4DBF}]"): it => {
+    let cs = it.text.clusters()
+    cs.at(0) + h(0.5em) + cs.at(2)
+  }
+
   // 标点模式。`show` 规则只作用于**同一个块内**后续的内容：装在 `if` 块里（块内没有后续
   // 内容）不会外泄——旧实现就是这样写的，三个模式全都没生效。所以 `body` 要放在各自的块里。
   //
