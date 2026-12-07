@@ -296,5 +296,11 @@ umbering（字符串）会把它遮住，
   )
   show: shuming-rule.with(enable: shuming, color: shuming-color)
   set par(first-line-indent: first-line-indent)
+  // 中西文之间的空格按**半角**（0.5em）排：竖排里 ASCII 空格的沿行推进量是整格（实测 1em），
+  // 中西文之间留整格太宽。只动「汉字 ↔ 西文」两侧的空格，西文词与词之间的空格不变。
+  show regex("[\u{4E00}-\u{9FFF}\u{3400}-\u{4DBF}] [\u{0021}-\u{007E}]|[\u{0021}-\u{007E}] [\u{4E00}-\u{9FFF}\u{3400}-\u{4DBF}]"): it => {
+    let cs = it.text.clusters()
+    cs.at(0) + h(0.5em) + cs.at(2)
+  }
   body
 }
