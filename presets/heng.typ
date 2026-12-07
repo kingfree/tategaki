@@ -9,14 +9,24 @@
 
 /// 源文档标记：注一律作**脚注**（按页重新编号），标题体里的注也一样——内核原生
 /// 支持标题里的脚注，注落在页脚、目录条目与 PDF 书签里只留标题文字。
-#let heng-marks(note-size: 0.85em, quote-cells: 3, xian-color: auto, colors: none) = source-marks(
-  note: (b) => footnote(text(size: note-size, b)),
-  quote: (b) => quote-block(b, cells: quote-cells),
-  xian: (b) => xian-mark(b, color: xian-color),
-  colors: colors,
-  // 脚注内容会被 typst 搬到页脚，外层 `text(fill:)` 跟不过去，得连内容一起设色。
-  tint-body: true,
-)
+///
+/// 注 body 开头放一个零宽 `metadata`，记「首行文字字号 ÷ 条目字号」（`ratio`）：脚注条目的
+/// 序号位移按它算（见 `heng-footnote-entry`）。标记必须与 `text(size:)` **同级**——
+/// `text(...)` 返回的是带样式的 content，遍历时读不到它的字段。
+#let heng-marks(note-size: 0.85em, quote-cells: 3, xian-color: auto, colors: none) = {
+  let k = if repr(note-size).ends-with("em") { note-size / 1em } else { 0.85 }
+  source-marks(
+    note: (b) => footnote([#metadata((ratio: k))#text(size: note-size, b)]),
+    // 校勘记小一号（`source-marks` 默认是 `note(text(size: 0.8em, b))`），这里显式写出来，
+    // 顺带把字号比标进去。
+    jiao: (b) => footnote([#metadata((ratio: k * 0.8))#text(size: note-size, text(size: 0.8em, b))]),
+    quote: (b) => quote-block(b, cells: quote-cells),
+    xian: (b) => xian-mark(b, color: xian-color),
+    colors: colors,
+    // 脚注内容会被 typst 搬到页脚，外层 `text(fill:)` 跟不过去，得连内容一起设色。
+    tint-body: true,
+  )
+}
 
 /// 标题规则：卷题 / 序题（`= `）与篇题（`== `）各一套字号，标题后留 `after`。
 ///
@@ -36,6 +46,47 @@
     }
     box(width: after, height: 0pt)
   })
+}
+
+/// 沿内容树找第一个 `metadata` 元素的值（没有就 `none`）。
+#let find-meta(c) = {
+  if c.func() == metadata { return c.at("value", default: none) }
+  let kids = c.at("children", default: none)
+  if kids != none {
+    for x in kids {
+      let v = find-meta(x)
+      if v != none { return v }
+    }
+    return none
+  }
+  let b = c.at("body", default: none)
+  if b == none { none } else { find-meta(b) }
+}
+
+/// 脚注条目：序号与**文字顶部齐平**。
+///
+/// 内核默认条目把序号做成 `super`（字号 0.6em、基线按字体度量上抬），放进脚注区后序号会
+/// 高出同行文字的顶（实测 0.6–0.7pt；校勘记条目字号更小，高出约 2pt）。这里只改序号的
+/// **基线位移**，不动字号，也不重写条目——缩进、序号盒宽（1.8em）、分隔线、续行行为都
+/// 保持内核默认，版式（断行、页数）不变。
+///
+/// 位移取「首行文字墨迹顶 − 序号墨迹顶」= 0.85·T − 0.75·N：
+/// - T 是这一条注首行文字的字号，N = 0.6em 是序号字号；汉字墨迹顶约 0.85em、数字约 0.75em
+///   （实测 Noto Serif SC）。
+/// - T 与条目字号 E 之比 `k` 由 `heng-marks` 写在注 body 里的零宽 `metadata` 标记给出
+///   （`ratio`），没有标记按 `0.85`；位移 = (0.85·k − 0.45)·1em，`1em` 在条目里解析成 E。
+///
+/// `baseline` 向下为正，故取负值；给数值则直接用它（`0.27em` ≈ 普通注的位移）。
+#let heng-footnote-entry(baseline: auto, entry) = {
+  let dy = if baseline == auto {
+    let m = find-meta(entry.note.body)
+    let k = if type(m) == dictionary { m.at("ratio", default: 0.85) } else { 0.85 }
+    (0.85 * k - 0.45) * 1em
+  } else {
+    baseline
+  }
+  set super(typographic: false, size: 0.6em, baseline: -dy)
+  entry
 }
 
 /// 目录条目：页码从正文起算（`front-end` 之前的页不计）。
@@ -76,6 +127,7 @@
   spacing: 1.3em,
   justify: true,
   footnote-numbering: "1",
+  footnote-number-baseline: auto,
   glyph-registry: (:),
   body,
 ) = {
@@ -89,6 +141,8 @@
   set text(font: font, lang: lang, region: region, size: font-size)
   set par(leading: leading, spacing: spacing, justify: justify, first-line-indent: 0em)
   set footnote(numbering: footnote-numbering, reset: "page")
+  // 脚注序号与文字顶部齐平（见 `heng-footnote-entry`）。
+  show footnote.entry: heng-footnote-entry.with(baseline: footnote-number-baseline)
   // 缺字矢量回退：映射由实例提供，宏包只给机制。
   show: glyph-fallback.with(registry: glyph-registry)
   show heading: it => heng-heading-rule(it, base: font-size)
