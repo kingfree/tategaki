@@ -398,6 +398,20 @@
   assert-near(dy(co, "volume"), y-a + 0.3 * u, msg: "columns：卷次从中段上缘 +0.3 起")
   assert-near(dy(co, "page-number"), mid-bottom - len([一二]) - 0.25 * u, msg: "columns：页码贴下缘")
 
+  // `"lower"`：书名在两个鱼尾之间居中，卷次 / 篇名 / 页码在下鱼尾以下。
+  let kw2 = (..kw, yuwei: "double")
+  let y-b = y-a + 0.58 * h // 下鱼尾上缘
+  let yh = calc.min(0.9 * u, h * 0.2)
+  let lo = guji-banxin-plan(..kw2, layout: "lower")
+  assert-near(dy(lo, "title"), y-a + (y-b - y-a - t-len) / 2, msg: "lower：书名在两个鱼尾之间居中")
+  assert-near(dy(lo, "volume"), y-b + yh + 0.3 * u, msg: "lower：卷次从下鱼尾下缘 +0.3 起")
+  assert-near(dy(lo, "page-number"), y + h - len([一二]) - 0.25 * u, msg: "lower：页码贴版心下缘")
+  // 单鱼尾或黑口时退回 `"single"`。
+  let lo2 = guji-banxin-plan(..kw, layout: "lower")
+  assert-near(dy(lo2, "title"), dy(s, "title"), msg: "lower + 单鱼尾：退回 single")
+  let lo3 = guji-banxin-plan(..kw2, layout: "lower", xiangbi: true)
+  assert-near(dy(lo3, "title"), dy(s, "title"), msg: "lower + 黑口：退回 single")
+
   measure-log("banxin", (side: f.side, x: to-pt(x), y: to-pt(y), w: to-pt(w), h: to-pt(h)))
 }
 

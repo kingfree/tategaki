@@ -67,6 +67,7 @@ box(width:, height: 1em, baseline: 50%, place(top + left, dx:, dy:, …))
 | | `none` | 无鱼尾 |
 | `banxin-layout` | `"single"`（默认） | 版心中段一列到底：书名居上，卷次、篇名接在后面，页码贴下缘 |
 | | `"upper"` | 书名移到上鱼尾之上的空白段（白口专用；黑口时退回 `"single"`） |
+| | `"lower"` | 两个鱼尾之间放书名，下鱼尾以下放卷次、篇名、页码（要 `yuwei: "double"` 且白口；否则退回 `"single"`） |
 | | `"split"` | 鱼尾以下对半：上半书名，下半卷次、篇名、页码（`banxin-band-ratio` 分段比例，默认 0.5） |
 | | `"columns"` | 并排两小列：右小列书名，左小列卷次、篇名、页码（版心宽要自己加宽，如 `banxin-width: 3`） |
 | `jiehang` | `auto`（默认） | 用 `rules` / `rule-color` |

@@ -552,6 +552,8 @@
 ///   - `"single"`（默认）：一列到底——书名居上，卷次、篇名接在后面，页码贴下缘。
 ///   - `"upper"`：书名移到**上鱼尾之上**的空白段，鱼尾以下排卷次、篇名、页码（白口专用；
 ///     黑口或上段放不下书名时自动退回 `"single"`）。
+///   - `"lower"`：**两个鱼尾之间**放书名，下鱼尾以下放卷次、篇名、页码（要 `yuwei: "double"`
+///     且白口；否则退回 `"single"`）。
 ///   - `"split"`：鱼尾以下对半——上半放书名，下半放卷次、篇名、页码。
 ///   - `"columns"`：并排两小列——右小列书名，左小列卷次、篇名、页码（版心宽要自己加宽，
 ///     见 `guji-book` 的 `banxin-width`）。
@@ -610,8 +612,15 @@
   // 书名（竖排）与其沿行长度。
   let t = if title != none { guji-vtext(title, size: ts) } else { none }
   let t-h = if t != none { measure(t).height } else { 0pt }
-  // 中段：按版式分段 / 分列。黑口时上段被象鼻占满、上段放不下书名时，`"upper"` 退回 `"single"`。
-  let lay = if layout == "upper" and (xiangbi or y-a-top - y < t-h) { "single" } else { layout }
+  // 中段：按版式分段 / 分列。黑口时上段被象鼻占满、上段放不下书名时，`"upper"` 退回 `"single"`；
+  // `"lower"` 要两个鱼尾 + 白口（下鱼尾以下放卷次 / 篇名 / 页码），否则同样退回 `"single"`。
+  let lay = if layout == "upper" and (xiangbi or y-a-top - y < t-h) {
+    "single"
+  } else if layout == "lower" and (xiangbi or not double) {
+    "single"
+  } else {
+    layout
+  }
   let mid-mid = mid-top + band-ratio * (mid-bottom - mid-top)
   // 书名一列 `(t-cx, t-cw)`，卷次 / 篇名 / 页码一列 `(r-cx, r-cw)`；`"columns"` 时各占半宽。
   let (t-cx, t-cw, r-cx, r-cw) = if lay == "columns" {
@@ -623,6 +632,8 @@
   if t != none {
     let ty = if lay == "upper" {
       y + (y-a-top - y - t-h) / 2 // 上鱼尾之上的空白段里居中
+    } else if lay == "lower" {
+      mid-top + (y-b - mid-top - t-h) / 2 // 两个鱼尾之间居中
     } else if lay == "split" {
       mid-top + (mid-mid - mid-top - t-h) / 2 // 中段上半里居中
     } else {
@@ -633,6 +644,8 @@
   // 卷次、篇名：从 `r-top` 起依次往下（每项不越过中段下缘）；页码贴中段下缘。
   let r-top = if lay == "split" {
     mid-mid + 0.3 * u
+  } else if lay == "lower" {
+    y-b + yh + 0.3 * u // 下鱼尾下缘起
   } else if lay == "upper" or lay == "columns" {
     // 书名不占这一列（`"upper"` 在上段、`"columns"` 在右小列）：卷次从中段上缘起。
     mid-top + 0.3 * u
@@ -641,24 +654,26 @@
   } else {
     mid-top + 0.3 * u
   }
+  // 卷次 / 篇名 / 页码这一块的下缘：`"lower"` 一直到版心下缘，其余到中段下缘。
+  let r-bottom = if lay == "lower" { y + h } else { mid-bottom }
   let cur = r-top
   if volume != none {
     let v = guji-vtext(volume, size: ss)
     let vh = measure(v).height
-    let vy = calc.min(cur, mid-bottom - vh - 0.2 * u)
+    let vy = calc.min(cur, r-bottom - vh - 0.2 * u)
     items.push(("volume", r-cx + (r-cw - ss) / 2, vy, v))
     cur = vy + vh + 0.5 * u
   }
   if pianming != none {
     let p = guji-vtext(pianming, size: ss)
     let ph = measure(p).height
-    let py = calc.min(cur, mid-bottom - ph - 0.2 * u)
+    let py = calc.min(cur, r-bottom - ph - 0.2 * u)
     items.push(("pianming", r-cx + (r-cw - ss) / 2, py, p))
   }
   if page-number != none {
     let pn = guji-vtext(page-number, size: ss)
     let pnh = measure(pn).height
-    items.push(("page-number", r-cx + (r-cw - ss) / 2, mid-bottom - pnh - 0.25 * u, pn))
+    items.push(("page-number", r-cx + (r-cw - ss) / 2, r-bottom - pnh - 0.25 * u, pn))
   }
 
   // 下鱼尾：缺口朝上；象鼻（下）：下鱼尾到下栏之间。
@@ -2093,6 +2108,7 @@
 /// - `banxin-side`：版心位置。`"auto"`（默认）按奇偶页镜像到书口侧，`"left"` / `"right"` 固定。
 /// - `banxin-width`：版心宽，单位 zw。
 /// - `banxin-layout`：版心中段的排法。`"single"`（默认）一列到底；`"upper"` 书名在上鱼尾之上；
+///   `"lower"` 两个鱼尾之间放书名、下鱼尾以下放卷次篇名页码（要 `yuwei: "double"` 且白口）；
 ///   `"split"` 鱼尾以下对半（上书名、下卷次篇名页码）；`"columns"` 并排两小列（右书名、左卷次
 ///   篇名页码，版心宽要自己加宽）。`banxin-band-ratio` 是 `"split"` 的分段比例（默认 0.5）。
 /// - `title` / `volume` / `pianming`：版心书名、卷次（章节）与篇名。`juan:` 给数字时卷次自动
