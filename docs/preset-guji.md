@@ -217,7 +217,8 @@ box(width:, height: 1em, baseline: 50%, place(top + left, dx:, dy:, …))
   否则会压到前面的字。按《重編國語辭典修訂本》，挪抬是「原行空一格再写」，与 `"space"` 同义。
 - 字体链只是候选：全字庫正楷體（TW-Kai）在这台机器上没有，实际落到 KaiTi / STKaiti /
   Noto Serif CJK TC；缺字由 typst 按覆盖率回退，需要手动标记时用 `guji-que`。
-- 竖排下不画下划线与删除线（内核限制）；侧线走内核的 `underline` / `overline`。
+- 竖排装饰线由内核绘制：`underline` 在列右、`overline` 在列左、`strike` 穿列轴，都能跨列断开，
+  `evade: true` 时会避开字形墨迹；侧线（`guji-xian`）走的就是内核的 `underline` / `overline`。
 - `examples/guji-samples/daxue-zhangju.typ` 的**正文标点是编辑加的**（据通行标点本），
   四庫本正文是白文；夹注里只有源里本来就有的句读圈。
 
