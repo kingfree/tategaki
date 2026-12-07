@@ -60,20 +60,25 @@
 /// 缩进 / 前缀交给内核的 `it.indented` / `it.prefix`，这里只换标题文字与页码。
 #let toc-entry(it, page, entry-size: 0.9em, font: none, fill: auto, number-dir: "auto", number-tcy-digits: 3, lead: 0pt) = link(
   it.element.location(),
-  it.indented(it.prefix(), box(width: 100% - lead, {
-    set text(size: entry-size)
-    if font != none { set text(font: font) }
-    // 登记条目行首：guji 的前景按本页下栏的行首（减半个栏间距）画两带之间的分隔线。
+  {
+    // 登记条目行首：guji 的前景按本页各带的行首（减半个栏间距）画两带之间的分隔线。
+    // **必须在 `it.indented` 之前**：层级 2 的条目会被 `indented` 推后一个缩进，登记在它之后
+    // 拿到的是「缩进后的位置」，分隔线就会画进下栏第一行字的字面里（实测线在 295.8pt、
+    // 下栏标题顶在 291.7pt；只排了一带的末页更糟，线直接落在上栏里）。
     [#metadata(none) <tategaki-toc-entry>]
-    // 行首间隙 `lead`；行尾的同样间隙由外层 `box(width: 100% - lead)` 给出。
-    // （行尾直接写 `h(-lead)` 会被行分割器当行尾空白丢掉，实测下栏会溢出版框；
-    // `block(inset: (top:, bottom:))` 在竖排里不沿行方向，间隙会消失。）
-    h(lead)
-    title-text(it.element.body)
-    let filler = if fill == auto { it.fill } else { fill }
-    if filler != none { box(width: 1fr, filler) } else { h(1fr) }
-    toc-number(page, number-dir, tcy-digits: number-tcy-digits)
-  })),
+    it.indented(it.prefix(), box(width: 100% - lead, {
+      set text(size: entry-size)
+      if font != none { set text(font: font) }
+      // 行首间隙 `lead`；行尾的同样间隙由外层 `box(width: 100% - lead)` 给出。
+      // （行尾直接写 `h(-lead)` 会被行分割器当行尾空白丢掉，实测下栏会溢出版框；
+      // `block(inset: (top:, bottom:))` 在竖排里不沿行方向，间隙会消失。）
+      h(lead)
+      title-text(it.element.body)
+      let filler = if fill == auto { it.fill } else { fill }
+      if filler != none { box(width: 1fr, filler) } else { h(1fr) }
+      toc-number(page, number-dir, tcy-digits: number-tcy-digits)
+    }))
+  },
 )
 
 /// 目录。

@@ -2454,9 +2454,21 @@
             }
           }
           // 目录两带之间的分隔线：按**版框内缘**画满（与界行一样顶格），不按两带内容的范围。
+          // 位置 = 各带的行首（`toc` 登记的 `<tategaki-toc-entry>`，同一带内相同）减去半个栏间距。
+          // 只在相邻两带**都排了条目**时画：目录末页只排了一带，`calc.max` 会把线画进上栏里
+          // （实测末页线在 70.5pt，上栏标题从 66.7pt 起）。
           if has-toc {
-            let gy = calc.max(..toc-ys) - toc-info.first().gutter / 2
-            place(top + left, dx: f.fx0, dy: gy, line(length: f.fx1 - f.fx0, stroke: 0.4pt + black))
+            let bands = toc-ys.sorted().fold((), (acc, y) => {
+              if acc.len() == 0 { acc + (y,) } else if y - acc.last() > 1pt { acc + (y,) } else { acc }
+            })
+            for i in range(1, bands.len()) {
+              place(
+                top + left,
+                dx: f.fx0,
+                dy: bands.at(i) - toc-info.first().gutter / 2,
+                line(length: f.fx1 - f.fx0, stroke: 0.4pt + black),
+              )
+            }
           }
           for s in mine {
             place(
