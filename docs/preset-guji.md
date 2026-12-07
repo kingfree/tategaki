@@ -65,14 +65,21 @@ box(width:, height: 1em, baseline: 50%, place(top + left, dx:, dy:, …))
 | `yuwei` | `"double"`（默认） | 双鱼尾 |
 | | `"single"` / `"upper"` | 单鱼尾（只有上鱼尾） |
 | | `none` | 无鱼尾 |
+| `banxin-layout` | `"single"`（默认） | 版心中段一列到底：书名居上，卷次、篇名接在后面，页码贴下缘 |
+| | `"upper"` | 书名移到上鱼尾之上的空白段（白口专用；黑口时退回 `"single"`） |
+| | `"split"` | 鱼尾以下对半：上半书名，下半卷次、篇名、页码（`banxin-band-ratio` 分段比例，默认 0.5） |
+| | `"columns"` | 并排两小列：右小列书名，左小列卷次、篇名、页码（版心宽要自己加宽，如 `banxin-width: 3`） |
 | `jiehang` | `auto`（默认） | 用 `rules` / `rule-color` |
 | | `"wu"` | 乌丝栏（墨线界行） |
 | | `"zhu"` | 朱丝栏（朱线界行） |
 | | `none` | 无界行 |
 
-版心题名 / 卷次 / 页码：书名与卷次用 `title` / `volume`（或 `juan:` 数字，自动写成
-「卷 + 汉数字」），页码用 `page-numbering`（默认汉字数字 `"一"`）。汉数字由 `guji-hansu`
-生成（10–19 省略十位的「一」，中间只缺一位时省略零）。
+版心题名 / 卷次 / 篇名 / 页码：书名、卷次（章节）、篇名用 `title` / `volume`（或 `juan:` 数字，
+自动写成「卷 + 汉数字」）/ `pianming`，页码用 `page-numbering`（默认汉字数字 `"一"`）。汉数字由
+`guji-hansu` 生成（10–19 省略十位的「一」，中间只缺一位时省略零）。卷次与篇名可以**按页自动取**：
+`volume: auto` 用当前卷题（`=` 级标题）全文，`juan: auto` 只取标题里的「卷N」（取不到就用全文），
+`pianming: auto` 取当前篇题（`==` 级标题）；这三项画在**页面前景**（背景在正文之前排版，读不到本页
+的标题），定位与背景共用 `guji-banxin-plan`，不会错开。
 
 ## 函数表
 
@@ -80,11 +87,13 @@ box(width:, height: 1em, baseline: 50%, place(top + left, dx:, dy:, …))
 
 | 函数 | 签名与默认值 | 依据 |
 |---|---|---|
-| `guji-book` | `guji-book(paper: "a5", font-size: 12pt, chars-per-line: 20, lines: 8, line-pitch: 1.8, font: guji-fonts, lang: "zh", region: "TW", punctuation: "none", judou-color: auto, frame: "double", frame-stroke: 1pt, frame-inner-stroke: 0.4pt, frame-gap: 1.5pt, frame-pad: 0pt, rules: true, rule-stroke: 0.4pt, rule-color: black, jiehang: auto, banxin: true, banxin-side: "auto", banxin-width: 1.5, title: none, volume: none, juan: none, page-numbering: "一", page-offset: 0, xiangbi: true, xiangbi-width: 0.3, yuwei: "double", yuwei-height: 0.9em, upper-ratio: 0.26, middle-ratio: 0.58, title-size: 0.8em, small-size: 0.55em, shuer: none, shuer-side: "auto", shuer-size: 0.5em, margin: auto, ink: black, zhu: guji-zhu-default, paper-color: white, body)` | 版框 / 界行 / 版心各型见上表；`punctuation`: `"none"` 白文、`"modern"` 保留现代标点、`"judou"` 转成句读号；`zhu` 是批注 / 圈点 / 句读 / 校勘 / 侧线的默认朱色（朱墨套印）；`page-offset` 只改**版心显示的页码**（显示值 = 页码 − page-offset，≤0 不显示）——**不要**用 `counter(page).update()` 调页码：计数器一动，奇偶页的版心侧 / 订口侧就翻，版框和正文会错位（实测正文压到版心上） |
+| `guji-book` | `guji-book(paper: "a5", font-size: 12pt, chars-per-line: 20, lines: 8, line-pitch: 1.8, font: guji-fonts, lang: "zh", region: "TW", punctuation: "none", judou-color: auto, frame: "double", frame-stroke: 1pt, frame-inner-stroke: 0.4pt, frame-gap: 1.5pt, frame-pad: 0pt, rules: true, rule-stroke: 0.4pt, rule-color: black, jiehang: auto, banxin: true, banxin-side: "auto", banxin-width: 1.5, banxin-layout: "single", banxin-band-ratio: 0.5, title: none, volume: none, pianming: none, juan: none, page-numbering: "一", page-offset: 0, xiangbi: true, xiangbi-width: 0.3, yuwei: "double", yuwei-height: 0.9em, upper-ratio: 0.26, middle-ratio: 0.58, title-size: 0.8em, small-size: 0.55em, shuer: none, shuer-side: "auto", shuer-size: 0.5em, margin: auto, ink: black, zhu: guji-zhu-default, paper-color: white, body)` | 版框 / 界行 / 版心各型见上表；`punctuation`: `"none"` 白文、`"modern"` 保留现代标点、`"judou"` 转成句读号；`zhu` 是批注 / 圈点 / 句读 / 校勘 / 侧线的默认朱色（朱墨套印）；`page-offset` 只改**版心显示的页码**（显示值 = 页码 − page-offset，≤0 不显示）——**不要**用 `counter(page).update()` 调页码：计数器一动，奇偶页的版心侧 / 订口侧就翻，版框和正文会错位（实测正文压到版心上） |
 | `guji-geometry` | `guji-geometry(size: 12pt, chars-per-line: 20, lines: 8, line-pitch: 1.8, banxin-width: 1.5, frame-pad: 0pt, frame-gap: 1.5pt, page: (148mm, 210mm), banxin: true, banxin-side: "auto")` → `(pw, ph, size, pitch, lead, w, h, bw, pad, gap, frame-w, frame-h, banxin, banxin-side, margin)` | 天头约占余幅六成（`top = rest-v × 0.62`），版框水平居中、书口侧让出版心 |
 | `guji-frame-now` | `guji-frame-now(g, margin: auto, banxin: auto, banxin-side: auto)` → `(odd, ml, mr, side, n, xr, xl, bw, fx0, fx1, fy0, fy1, text-right, text-left, text-top, text-bottom)`；**只能在 `context` 里调用** | 右綴じ：奇数页订口在右、书口在左，版心在书口侧 |
 | `guji-page-bg` | `guji-page-bg(g, margin: none, frame: "double", …)` | 画在页面背景（横排坐标系，原点 = 页面左上角） |
-| `guji-banxin` | `guji-banxin(x: 0pt, y: 0pt, w: 1em, h: 10em, title: none, volume: none, page-number: none, xiangbi: true, xiangbi-width: 0.3, yuwei: "double", yuwei-height: 0.9em, upper-ratio: 0.26, middle-ratio: 0.58, title-size: 0.8em, small-size: 0.55em, unit: 1em)` | 版心上比 0.26 / 中比 0.58（刻本常见比例） |
+| `guji-banxin` | `guji-banxin(x: 0pt, y: 0pt, w: 1em, h: 10em, title: none, volume: none, pianming: none, page-number: none, layout: "single", band-ratio: 0.5, xiangbi: true, xiangbi-width: 0.3, yuwei: "double", yuwei-height: 0.9em, upper-ratio: 0.26, middle-ratio: 0.58, title-size: 0.8em, small-size: 0.55em, unit: 1em, parts: none)` | 版心上比 0.26 / 中比 0.58（刻本常见比例）；`parts` 给名称数组时只画这些部件（背景画静态的、前景画随页变化的） |
+| `guji-banxin-plan` | 同 `guji-banxin` 的参数（无 `parts`）→ `(名称, dx, dy, 内容)` 数组 | 版心各部件的定位，背景与前景共用；`layout` 见上表 |
+| `guji-heading-at` | `guji-heading-at(level)` → 标题文字（没有则 `""`） | 只认同一层级（`1` 卷题 / `2` 篇题）；在页面前景里能读到本页标题，所以版心的卷次 / 篇名按页取当前值 |
 | `guji-yuwei` | `guji-yuwei(w, h, notch: "bottom", depth: 0.5, span: 0.62)` | 鱼尾缺口 |
 | `guji-vtext` | `guji-vtext(body, size: 1em, fill: black)` | 背景 / 前景里画竖排文字（顺时针转 90°） |
 

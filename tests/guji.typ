@@ -17,13 +17,14 @@
 //  6. 行内盒厚度 = 1em；句读 / 眉批 / 旁批不占行内位置。
 //  7. 汉数字、印式尺寸、抬頭、牌记、`guji-abs`、印泥色、版框各型的几何。
 //  8. 版心位置按奇偶页镜像。
+//  9. 版心各部件的定位与四种排法（`guji-banxin-plan`）；`guji-heading-at` 按层级取当前标题。
 //
 // 量列位用**段落分隔**（不是 `\`）：`here().position().x` 在段首等于该列的右缘（行顶），
 // 换行之后会带上「行间 + 半个字」的偏移（实测 1.3em）。每个小节前 `pagebreak()`，
 // 让它从页首第 0 列起。
 
 #import "../presets/guji.typ": *
-#import "../core.typ": inline-note
+#import "../core.typ": inline-note, as-note
 #import "common.typ": *
 
 #let P = (size: 12pt, chars-per-line: 20, lines: 8, line-pitch: 1.8, banxin-width: 1.5)
@@ -310,4 +311,102 @@
   assert-near-pt(jb.at(1), e, msg: "core inline-note 盒厚 = 1em")
   assert-near-pt(jb.at(0), 2 * e + 2 * e, msg: "core inline-note（bracket-box）沿行 = 小列 2 格 + 括弧 2 格")
   measure-log("inline-note-start", jb)
+}
+
+// ── 10. 版心：部件定位与四种排法（`guji-banxin-plan`）──────────────
+//
+// 定位要 `measure`，所以在 `context` 里调用。本文件整体在竖排上下文里，`measure` 的 `.height`
+// 量到的是行厚而不是沿行长度——这里只验证**排法逻辑**（各部件的相对位置与所在列），量法与
+// `guji-banxin-plan` 内部一致，所以断言自洽；页面背景 / 前景（横排坐标系）里 `.height` 才是
+// 沿行长度。
+#pagebreak()
+#context {
+  let f = guji-frame-now(G)
+  let x = if f.side == "left" { f.xl - f.bw } else { f.xr }
+  let y = f.fy0
+  let w = f.bw
+  let h = f.fy1 - f.fy0
+  let u = G.size
+  let ts = 0.8 * G.size
+  let ss = 0.55 * G.size
+  let kw = (
+    x: x,
+    y: y,
+    w: w,
+    h: h,
+    title: [四書章句集注],
+    volume: [卷一],
+    pianming: [學而第一],
+    page-number: [一二],
+    xiangbi: false,
+    yuwei: "single",
+    title-size: ts,
+    small-size: ss,
+    unit: u,
+  )
+  let len = b => measure(guji-vtext(b, size: ss)).height
+  let t-len = measure(guji-vtext([四書章句集注], size: ts)).height
+  let y-a = y + 0.26 * h // 上鱼尾下缘 = 中段上缘
+  let y-a-top = y-a - calc.min(0.9 * u, h * 0.2) // 上鱼尾上缘
+  let mid-bottom = y + h // 单鱼尾：中段一直到版心下缘
+  let item = (items, name) => items.filter(it => it.at(0) == name).first()
+  let dy = (items, name) => item(items, name).at(2)
+  let dx = (items, name) => item(items, name).at(1)
+
+  // `"single"`（默认）：书名居上 0.15，卷次接书名之后 +0.5，篇名再 +0.5，页码贴下缘。
+  let s = guji-banxin-plan(..kw)
+  assert-eq(
+    s.map(it => it.at(0)),
+    ("yuwei", "title", "volume", "pianming", "page-number"),
+    msg: "白口单鱼尾：部件与绘制顺序",
+  )
+  assert-near(dy(s, "title"), y-a + 0.15 * u, msg: "single：书名居上 0.15")
+  assert-near(dy(s, "volume"), y-a + 0.15 * u + t-len + 0.5 * u, msg: "single：卷次接书名之后 +0.5")
+  assert-near(
+    dy(s, "pianming"),
+    y-a + 0.15 * u + t-len + 0.5 * u + len([卷一]) + 0.5 * u,
+    msg: "single：篇名接卷次之后 +0.5",
+  )
+  assert-near(dy(s, "page-number"), mid-bottom - len([一二]) - 0.25 * u, msg: "single：页码贴下缘")
+  assert-near(dx(s, "title"), x + (w - ts) / 2, msg: "single：书名在列内居中")
+  assert-near(dx(s, "volume"), x + (w - ss) / 2, msg: "single：卷次在列内居中")
+
+  // 不给篇名时与旧版逐项相同（默认参数零行为变化）。
+  let s0 = guji-banxin-plan(..kw, pianming: none)
+  assert-eq(s0.map(it => it.at(0)), ("yuwei", "title", "volume", "page-number"), msg: "不给篇名：不出篇名项")
+  assert-near(dy(s0, "volume"), dy(s, "volume"), msg: "不给篇名：卷次位置不变")
+  assert-near(dy(s0, "page-number"), dy(s, "page-number"), msg: "不给篇名：页码位置不变")
+
+  // `"upper"`：书名在上鱼尾之上的空白段里居中，其余仍在鱼尾以下。
+  let up = guji-banxin-plan(..kw, layout: "upper")
+  assert-near(dy(up, "title"), y + (y-a-top - y - t-len) / 2, msg: "upper：书名在上段居中")
+  assert-near(dy(up, "volume"), y-a + 0.3 * u, msg: "upper：卷次从中段上缘 +0.3 起")
+  // 黑口时上段被象鼻占满，`"upper"` 退回 `"single"`。
+  let up2 = guji-banxin-plan(..kw, layout: "upper", xiangbi: true)
+  assert-near(dy(up2, "title"), dy(s, "title"), msg: "upper + 黑口：退回 single")
+
+  // `"split"`：书名占中段上半（居中），卷次 / 篇名 / 页码在下半。
+  let sp = guji-banxin-plan(..kw, layout: "split")
+  let mid-mid = y-a + 0.5 * (mid-bottom - y-a)
+  assert-near(dy(sp, "title"), y-a + (mid-mid - y-a - t-len) / 2, msg: "split：书名在上半居中")
+  assert-near(dy(sp, "volume"), mid-mid + 0.3 * u, msg: "split：卷次从下半上缘 +0.3 起")
+
+  // `"columns"`：右小列书名、左小列卷次 / 篇名 / 页码。
+  let co = guji-banxin-plan(..kw, layout: "columns")
+  assert-near(dx(co, "title"), x + w / 2 + (w / 2 - ts) / 2, msg: "columns：书名在右小列居中")
+  assert-near(dx(co, "volume"), x + (w / 2 - ss) / 2, msg: "columns：卷次在左小列居中")
+  assert-near(dy(co, "volume"), y-a + 0.3 * u, msg: "columns：卷次从中段上缘 +0.3 起")
+  assert-near(dy(co, "page-number"), mid-bottom - len([一二]) - 0.25 * u, msg: "columns：页码贴下缘")
+
+  measure-log("banxin", (side: f.side, x: to-pt(x), y: to-pt(y), w: to-pt(w), h: to-pt(h)))
+}
+
+// ── 11. `guji-heading-at`：按层级取当前标题 ───────────────────────
+#pagebreak()
+= 論語集注卷一
+== 學而第一#as-note[此為書之首篇，凡十六章。]
+#context {
+  assert-eq(guji-heading-at(1), "論語集注卷一", msg: "卷题（= 级）")
+  assert-eq(guji-heading-at(2), "學而第一", msg: "篇题（== 级）：注不进版心")
+  assert-eq(guji-heading-at(3), "", msg: "没有更深一级的标题")
 }

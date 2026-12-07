@@ -43,7 +43,7 @@
 // `region: TW` 时居中），宏包不再做位移。
 #import "../marks.typ": as-note, circle-rule, gong, quote-block, shuming-rule, xian-mark
 #import "../source.typ": source-marks
-#import "../core.typ": inline-note, in-heading, split-heading, line-box
+#import "../core.typ": inline-note, in-heading, split-heading, line-box, title-text
 #import "../core.typ": (
   papers,
   split-2,
@@ -542,26 +542,35 @@
   }
 }
 
-/// 版心：书口侧的一列，含象鼻、鱼尾、书名、卷次、页码。
+/// 版心各部件的定位（背景与前景共用，见 `guji-banxin`）。
 ///
-/// - `x` / `y`：版心列的左上角（页面坐标）。
-/// - `w` / `h`：版心列的宽高。
-/// - `title` / `volume`：书名与卷次（竖排小字）。
-/// - `page-number`：页码内容（已经格式化好的字符串或内容）。
-/// - `xiangbi` / `xiangbi-width`：象鼻（黑口）与它的宽度（占版心宽的比例）。
-///   白口传 `xiangbi: false`；细黑口 `0.22`；大黑口 `0.7`。
-/// - `yuwei`：`"single"`（或 `"upper"`）单鱼尾、`"double"` 双鱼尾、`none` 无鱼尾。
-/// - `yuwei-height`：鱼尾高。
-/// - `upper-ratio` / `middle-ratio`：版心上比 / 中比（占版心高的比例）。
-/// - `title-size` / `small-size`：书名与卷次、页码的字号。
-#let guji-banxin(
+/// 返回 `(名称, dx, dy, 内容)` 的数组，按绘制顺序。**只能在 `context` 里调用**（要 `measure`）。
+///
+/// - `x` / `y` / `w` / `h`：版心列的左上角与宽高（页面坐标）。
+/// - `title` / `volume` / `pianming` / `page-number`：书名、卷次（章节）、篇名、页码。
+/// - `layout`：中段的排法。
+///   - `"single"`（默认）：一列到底——书名居上，卷次、篇名接在后面，页码贴下缘。
+///   - `"upper"`：书名移到**上鱼尾之上**的空白段，鱼尾以下排卷次、篇名、页码（白口专用；
+///     黑口或上段放不下书名时自动退回 `"single"`）。
+///   - `"split"`：鱼尾以下对半——上半放书名，下半放卷次、篇名、页码。
+///   - `"columns"`：并排两小列——右小列书名，左小列卷次、篇名、页码（版心宽要自己加宽，
+///     见 `guji-book` 的 `banxin-width`）。
+/// - `band-ratio`：`"split"` 时书名那一段占中段的比例（默认 0.5）。
+///
+/// 名称：`"xiangbi"`（象鼻）、`"yuwei"`（鱼尾）、`"title"`、`"volume"`、`"pianming"`、
+/// `"page-number"`。背景画静态部件、前景画随页变化的部件（卷次 / 篇名），两边共用这份定位，
+/// 所以不会错开。
+#let guji-banxin-plan(
   x: 0pt,
   y: 0pt,
   w: 1em,
   h: 10em,
   title: none,
   volume: none,
+  pianming: none,
   page-number: none,
+  layout: "single",
+  band-ratio: 0.5,
   xiangbi: true,
   xiangbi-width: 0.3,
   yuwei: "double",
@@ -572,61 +581,172 @@
   small-size: 0.55em,
   unit: 1em,
 ) = {
-  let single = yuwei == "single" or yuwei == "upper"
+  // 尺寸参数可以是相对长度（em）：先按当前字号解析成绝对长度，比较 / 定位才不出错
+  // （`guji-page-bg` 与前景传进来的已经是绝对长度，这里对它们是恒等变换）。
+  let yh-abs = guji-abs(yuwei-height)
+  let ts = guji-abs(title-size)
+  let ss = guji-abs(small-size)
+  let u = guji-abs(unit)
   let double = yuwei == "double"
-  let yh = calc.min(yuwei-height, h * 0.2)
+  let yh = calc.min(yh-abs, h * 0.2)
   let y-a = y + upper-ratio * h // 上段下缘 = 上鱼尾下缘
   let y-b = y + (upper-ratio + middle-ratio) * h // 中段下缘 = 下鱼尾上缘
   let y-a-top = y-a - yh // 上鱼尾上缘
   let xw = w * xiangbi-width
   let xb = x + (w - xw) / 2
+  let mid-top = y-a
+  let mid-bottom = if double { y-b } else { y + h }
   let items = ()
 
   // 象鼻（上）：上栏到上鱼尾之间的一道黑线。
   if xiangbi and y-a-top > y {
-    items.push(place(alignment.top + alignment.left, dx: xb, dy: y, rect(width: xw, height: y-a-top - y, fill: black)))
+    items.push(("xiangbi", xb, y, rect(width: xw, height: y-a-top - y, fill: black)))
   }
   // 上鱼尾：缺口朝下。
   if yuwei != none {
-    items.push(place(alignment.top + alignment.left, dx: x, dy: y-a-top, guji-yuwei(w, yh, notch: "bottom")))
+    items.push(("yuwei", x, y-a-top, guji-yuwei(w, yh, notch: "bottom")))
   }
-  // 中段：书名（居上）、卷次（居中）、页码（贴下缘）。
-  let mid-top = y-a
-  let mid-bottom = if double { y-b } else { y + h }
-  if title != none {
-    let t = guji-vtext(title, size: title-size)
-    items.push(place(alignment.top + alignment.left, dx: x + (w - title-size) / 2, dy: mid-top + 0.15 * unit, t))
+
+  // 书名（竖排）与其沿行长度。
+  let t = if title != none { guji-vtext(title, size: ts) } else { none }
+  let t-h = if t != none { measure(t).height } else { 0pt }
+  // 中段：按版式分段 / 分列。黑口时上段被象鼻占满、上段放不下书名时，`"upper"` 退回 `"single"`。
+  let lay = if layout == "upper" and (xiangbi or y-a-top - y < t-h) { "single" } else { layout }
+  let mid-mid = mid-top + band-ratio * (mid-bottom - mid-top)
+  // 书名一列 `(t-cx, t-cw)`，卷次 / 篇名 / 页码一列 `(r-cx, r-cw)`；`"columns"` 时各占半宽。
+  let (t-cx, t-cw, r-cx, r-cw) = if lay == "columns" {
+    (x + w / 2, w / 2, x, w / 2)
+  } else {
+    (x, w, x, w)
   }
-  if volume != none {
-    let v = guji-vtext(volume, size: small-size)
-    let vh = measure(v).height
-    let vy = if title != none {
-      mid-top + 0.15 * unit + measure(guji-vtext(title, size: title-size)).height + 0.5 * unit
+  // 书名：不上夹紧（与旧行为一致），位置由版式决定。
+  if t != none {
+    let ty = if lay == "upper" {
+      y + (y-a-top - y - t-h) / 2 // 上鱼尾之上的空白段里居中
+    } else if lay == "split" {
+      mid-top + (mid-mid - mid-top - t-h) / 2 // 中段上半里居中
     } else {
-      mid-top + 0.3 * unit
+      mid-top + 0.15 * u
     }
-    items.push(place(alignment.top + alignment.left, dx: x + (w - small-size) / 2, dy: calc.min(vy, mid-bottom - vh - 0.2 * unit), v))
+    items.push(("title", t-cx + (t-cw - ts) / 2, ty, t))
+  }
+  // 卷次、篇名：从 `r-top` 起依次往下（每项不越过中段下缘）；页码贴中段下缘。
+  let r-top = if lay == "split" {
+    mid-mid + 0.3 * u
+  } else if lay == "upper" or lay == "columns" {
+    // 书名不占这一列（`"upper"` 在上段、`"columns"` 在右小列）：卷次从中段上缘起。
+    mid-top + 0.3 * u
+  } else if t != none {
+    mid-top + 0.15 * u + t-h + 0.5 * u
+  } else {
+    mid-top + 0.3 * u
+  }
+  let cur = r-top
+  if volume != none {
+    let v = guji-vtext(volume, size: ss)
+    let vh = measure(v).height
+    let vy = calc.min(cur, mid-bottom - vh - 0.2 * u)
+    items.push(("volume", r-cx + (r-cw - ss) / 2, vy, v))
+    cur = vy + vh + 0.5 * u
+  }
+  if pianming != none {
+    let p = guji-vtext(pianming, size: ss)
+    let ph = measure(p).height
+    let py = calc.min(cur, mid-bottom - ph - 0.2 * u)
+    items.push(("pianming", r-cx + (r-cw - ss) / 2, py, p))
   }
   if page-number != none {
-    let p = guji-vtext(page-number, size: small-size)
-    let ph = measure(p).height
-    items.push(place(alignment.top + alignment.left, dx: x + (w - small-size) / 2, dy: mid-bottom - ph - 0.25 * unit, p))
+    let pn = guji-vtext(page-number, size: ss)
+    let pnh = measure(pn).height
+    items.push(("page-number", r-cx + (r-cw - ss) / 2, mid-bottom - pnh - 0.25 * u, pn))
   }
+
   // 下鱼尾：缺口朝上；象鼻（下）：下鱼尾到下栏之间。
   if double {
-    items.push(place(alignment.top + alignment.left, dx: x, dy: y-b, guji-yuwei(w, yh, notch: "top")))
+    items.push(("yuwei", x, y-b, guji-yuwei(w, yh, notch: "top")))
     if xiangbi and y + h > y-b + yh {
-      items.push(place(
-        alignment.top + alignment.left,
-        dx: xb,
-        dy: y-b + yh,
-        rect(width: xw, height: y + h - (y-b + yh), fill: black),
-      ))
+      items.push(("xiangbi", xb, y-b + yh, rect(width: xw, height: y + h - (y-b + yh), fill: black)))
     }
   } else if xiangbi and y + h > y-b {
-    items.push(place(alignment.top + alignment.left, dx: xb, dy: y-b, rect(width: xw, height: y + h - y-b, fill: black)))
+    items.push(("xiangbi", xb, y-b, rect(width: xw, height: y + h - y-b, fill: black)))
   }
-  items.join()
+  items
+}
+
+/// 当前页生效的**某一级**标题文字（`1` = 卷题 / 章节，`2` = 篇题）；没有则返回 `""`。
+///
+/// 只认同一层级：`current-heading(level:)` 会退到更浅的层级，用在版心里会把卷题当成篇名。
+/// **只能在 `context` 里调用**；在**页面前景**里调用能读到本页的标题（前景排在正文之后），
+/// 所以版心的卷次 / 篇名可以按页取当前值——背景在正文之前排版，读不到。
+#let guji-heading-at(level) = {
+  let hits = query(selector(heading).before(here()))
+  let out = ""
+  for h in hits {
+    if h.at("depth", default: 1) == level { out = title-text(h.at("body")) }
+  }
+  out
+}
+
+/// 版心：书口侧的一列，含象鼻、鱼尾、书名、卷次、篇名、页码。
+///
+/// - `x` / `y`：版心列的左上角（页面坐标）。
+/// - `w` / `h`：版心列的宽高。
+/// - `title` / `volume` / `pianming`：书名、卷次（章节）与篇名（竖排小字）。
+/// - `page-number`：页码内容（已经格式化好的字符串或内容）。
+/// - `layout` / `band-ratio`：中段排法与 `"split"` 的分段比例（见 `guji-banxin-plan`）。
+/// - `xiangbi` / `xiangbi-width`：象鼻（黑口）与它的宽度（占版心宽的比例）。
+///   白口传 `xiangbi: false`；细黑口 `0.22`；大黑口 `0.7`。
+/// - `yuwei`：`"single"`（或 `"upper"`）单鱼尾、`"double"` 双鱼尾、`none` 无鱼尾。
+/// - `yuwei-height`：鱼尾高。
+/// - `upper-ratio` / `middle-ratio`：版心上比 / 中比（占版心高的比例）。
+/// - `title-size` / `small-size`：书名与卷次、篇名、页码的字号。
+/// - `parts`：`none`（默认）全画；给名称数组时只画这些部件（背景画静态的、前景画随页变化的）。
+#let guji-banxin(
+  x: 0pt,
+  y: 0pt,
+  w: 1em,
+  h: 10em,
+  title: none,
+  volume: none,
+  pianming: none,
+  page-number: none,
+  layout: "single",
+  band-ratio: 0.5,
+  xiangbi: true,
+  xiangbi-width: 0.3,
+  yuwei: "double",
+  yuwei-height: 0.9em,
+  upper-ratio: 0.26,
+  middle-ratio: 0.58,
+  title-size: 0.8em,
+  small-size: 0.55em,
+  unit: 1em,
+  parts: none,
+) = {
+  let items = guji-banxin-plan(
+    x: x,
+    y: y,
+    w: w,
+    h: h,
+    title: title,
+    volume: volume,
+    pianming: pianming,
+    page-number: page-number,
+    layout: layout,
+    band-ratio: band-ratio,
+    xiangbi: xiangbi,
+    xiangbi-width: xiangbi-width,
+    yuwei: yuwei,
+    yuwei-height: yuwei-height,
+    upper-ratio: upper-ratio,
+    middle-ratio: middle-ratio,
+    title-size: title-size,
+    small-size: small-size,
+    unit: unit,
+  )
+  let keep = if parts == none { items } else { items.filter(it => parts.contains(it.at(0))) }
+  let out = keep.map(it => place(alignment.top + alignment.left, dx: it.at(1), dy: it.at(2), it.at(3)))
+  if out.len() == 0 { [] } else { out.join() }
 }
 
 /// 书耳的盒子（横排坐标系，直接 `place` 到页面前景）。
@@ -683,8 +803,11 @@
   rule-color: black,
   banxin: true,
   banxin-side: "auto",
+  banxin-layout: "single",
+  banxin-band-ratio: 0.5,
   title: none,
   volume: none,
+  pianming: none,
   page-numbering: "一",
   page-offset: 0,
   xiangbi: true,
@@ -747,6 +870,9 @@
         h: f.fy1 - f.fy0,
         title: title,
         volume: volume,
+        pianming: pianming,
+        layout: banxin-layout,
+        band-ratio: banxin-band-ratio,
         page-number: {
           // 正文页码可以从「一」起而不动 `counter(page)`：计数器一改，奇偶页的
           // 版心侧 / 订口侧就跟着翻，版框和正文会错位（实测正文压到版心上）。
@@ -1966,8 +2092,13 @@
 /// - `rules` / `rule-stroke` / `rule-color`：界行开关、线型与颜色。
 /// - `banxin-side`：版心位置。`"auto"`（默认）按奇偶页镜像到书口侧，`"left"` / `"right"` 固定。
 /// - `banxin-width`：版心宽，单位 zw。
-/// - `title` / `volume`：版心书名与卷次。`juan:` 给数字时卷次自动写成「卷 + 汉数字」
-///   （`volume` 优先）。
+/// - `banxin-layout`：版心中段的排法。`"single"`（默认）一列到底；`"upper"` 书名在上鱼尾之上；
+///   `"split"` 鱼尾以下对半（上书名、下卷次篇名页码）；`"columns"` 并排两小列（右书名、左卷次
+///   篇名页码，版心宽要自己加宽）。`banxin-band-ratio` 是 `"split"` 的分段比例（默认 0.5）。
+/// - `title` / `volume` / `pianming`：版心书名、卷次（章节）与篇名。`juan:` 给数字时卷次自动
+///   写成「卷 + 汉数字」（`volume` 优先）。`volume: auto` / `juan: auto` 按当前卷题（`=` 级标题）
+///   取——前者用标题全文，后者只取标题里的「卷N」；`pianming: auto` 取当前篇题（`==` 级标题）。
+///   `auto` 的项按页画在**前景**（背景在正文之前排版，读不到本页标题）。
 /// - `page-numbering`：版心页码格式，默认汉字数字 `"一"`。
 /// - `xiangbi` / `xiangbi-width`：象鼻（黑口）与宽度比例。
 /// - `yuwei-height` / `upper-ratio` / `middle-ratio` / `title-size` / `small-size`：版心细节。
@@ -2014,8 +2145,11 @@
   banxin: true,
   banxin-side: "auto",
   banxin-width: 1.5,
+  banxin-layout: "single",
+  banxin-band-ratio: 0.5,
   title: none,
   volume: none,
+  pianming: none,
   juan: none,
   page-numbering: "一",
   page-offset: 0,
@@ -2071,13 +2205,27 @@
   } else {
     panic("guji-book: jiehang 只能是 auto / \"wu\" / \"zhu\" / none")
   }
-  let vol = if volume != none {
+  // 卷次（章节）：给了内容就用内容；`juan:` 给数字写成「卷N」；`auto` 按当前卷题（`=` 级标题）
+  // 取——`volume: auto` 用标题全文，`juan: auto` 只取标题里的「卷N」（取不到就用全文）。
+  // 篇名同理：`pianming: auto` 取当前篇题（`==` 级标题）。`auto` 的两项画在**前景**（见下）。
+  let vol-static = if volume != none and volume != auto {
     volume
-  } else if juan != none {
+  } else if juan != none and juan != auto {
     [卷#guji-hansu(juan)]
   } else {
     none
   }
+  let vol-auto = if vol-static != none {
+    none
+  } else if volume == auto {
+    "heading"
+  } else if juan == auto {
+    "juan"
+  } else {
+    none
+  }
+  let pm-static = if pianming != none and pianming != auto { pianming } else { none }
+  let pm-auto = pianming == auto
   let g = guji-geometry(
     size: font-size,
     chars-per-line: chars-per-line,
@@ -2125,8 +2273,11 @@
       rule-color: rc,
       banxin: has-bx,
       banxin-side: banxin-side,
+      banxin-layout: banxin-layout,
+      banxin-band-ratio: banxin-band-ratio,
       title: title,
-      volume: vol,
+      volume: vol-static,
+      pianming: pm-static,
       page-numbering: page-numbering,
       page-offset: page-offset,
       xiangbi: xb,
@@ -2159,10 +2310,58 @@
         .map(l => l.position().y)
       let toc-info = query(<tategaki-toc-info>).map(e => e.value)
       let has-toc = toc-ys.len() > 0 and toc-info.len() > 0
-      if mine.len() > 0 or furn.len() > 0 or shuer != none or has-toc {
+      // 版心里随页变化的部分（卷次 / 篇名）：背景在正文之前排版，读不到本页的标题，所以这两项
+      // 画在前景；定位与背景共用 `guji-banxin-plan`，不会错开。
+      let (bx-vol, bx-pm, bx-parts) = if has-bx and (vol-auto != none or pm-auto) {
+        let h1 = if vol-auto != none { guji-heading-at(1) } else { "" }
+        let h2 = if pm-auto { guji-heading-at(2) } else { "" }
+        let v = if h1 == "" {
+          none
+        } else if vol-auto == "juan" {
+          let hit = h1.match(regex("卷[〇零一二三四五六七八九十百千]+"))
+          if hit != none { hit.text } else { h1 }
+        } else {
+          h1
+        }
+        let parts = ()
+        if vol-auto != none and v != none { parts.push("volume") }
+        if pm-auto and h2 != "" { parts.push("pianming") }
+        (v, if h2 == "" { none } else { h2 }, parts)
+      } else {
+        (none, none, ())
+      }
+      let dyn-bx = bx-parts.len() > 0
+      if mine.len() > 0 or furn.len() > 0 or shuer != none or has-toc or dyn-bx {
         let f = guji-frame-now(g, margin: m, banxin: has-bx, banxin-side: banxin-side)
         block(width: 100%, height: 100%, {
           set text(writing-mode: "horizontal-tb")
+          if dyn-bx {
+            // 背景里的 `em` 是页面默认字号；版心的尺寸参数要按正文字号解析。
+            let em-abs = l => l / 1em * g.size
+            let bx = if f.side == "left" { f.xl - f.bw } else { f.xr }
+            guji-banxin(
+              x: bx,
+              y: f.fy0,
+              w: f.bw,
+              h: f.fy1 - f.fy0,
+              title: title,
+              volume: if vol-static != none { vol-static } else { bx-vol },
+              pianming: if pm-static != none { pm-static } else { bx-pm },
+              page-number: none,
+              layout: banxin-layout,
+              band-ratio: banxin-band-ratio,
+              xiangbi: xb,
+              xiangbi-width: xbw,
+              yuwei: yuwei,
+              yuwei-height: em-abs(yuwei-height),
+              upper-ratio: upper-ratio,
+              middle-ratio: middle-ratio,
+              title-size: em-abs(title-size),
+              small-size: em-abs(small-size),
+              unit: g.size,
+              parts: bx-parts,
+            )
+          }
           if shuer != none {
             let sd = if shuer-side == "auto" {
               if f.side == "left" { "right" } else { "left" }
