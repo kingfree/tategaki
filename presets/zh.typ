@@ -152,7 +152,7 @@ umbering（字符串）会把它遮住，
 /// 列内缩进：`n` 格空白。**必须用零高盒子**——行首的 `h()` 会被行分割器吃掉。
 #let zh-indent(n) = box(width: n * 1em, height: 0pt)
 
-/// 源文档标记：`#zhu` / `#yin` / `#u` 的实现（实例把它交给 `load-source`）。
+/// 源文档标记（见 `source-marks`）。
 ///
 /// - `note-size`：集注字号（单行小注）。
 /// - `quote-cells`：`#yin` 引文单元整段低几格。

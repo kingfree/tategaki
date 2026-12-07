@@ -9,7 +9,7 @@
 官方 typst 0.15.1 没有 `text(writing-mode: "vertical-rl")`。本包依赖内核补丁：
 
 - 仓库：<https://github.com/kingfree/typst>，分支 `feat/vertical-min`
-- 说明：[`docs/vertical-kernel.md`](docs/vertical-kernel.md)；语言支持见 [`docs/vertical-support.md`](docs/vertical-support.md)
+- 说明：[内核文档 `docs/vertical.md`](https://github.com/kingfree/typst/blob/feat/vertical-min/docs/vertical.md)；字体支持见 [`docs/presets.md`](docs/presets.md#字体)
 
 内核提供：竖排排版、**竖排装饰线**（`underline` 在列右 / `overline` 在列左 / `strike` 穿轴，可跨列断开）、
 **`columns()` 段組み**（`axis: "block"` 左右两栏 / `axis: "inline"` **上下两栏**，目录用后者）、

@@ -99,6 +99,16 @@
 样张：`examples/guji.typ`（6 页）；《論語集註》第 11 页左半叶的试排在
 `examples/guji-samples/lunyu-p11-full.typ`；真实古籍影像的试排见 `docs/guji-samples.md`。
 
+## 字体
+
+- 韩语：Malgun Gothic 有 `vert`（34 个码位，不含 ASCII 标点）；NanumGothic 完全没有竖排支持。
+  Noto Serif CJK KR / Source Han Serif K 预期有完整 `vert` + `vrt2`。
+- 越南语：Times New Roman / Arial / Segoe UI 覆盖全部附加符号，没有 `vert`（不需要）。
+- 西夏文 / 契丹小字 / 女书：Windows 自带字体不覆盖，必须自带字体
+  （Noto Serif Tangut、Noto Sans Nüshu、Noto Fangsong KSS Vertical 等）。
+- 蒙古文 / 满文 / 八思巴文：Noto Sans Mongolian、Mongolian Baiti、Microsoft PhagsPa 都有 `vert`，
+  但规范路径是旋转（已按旋转处理）。
+
 ## 竖排行内盒的两条规则（踩过坑）
 
 1. 行内盒的 `baseline` **只影响行厚（A / D），不影响位置**——竖排下盒子一律居中在列轴上。
