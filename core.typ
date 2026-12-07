@@ -459,6 +459,12 @@
 /// 挡不住（typst 没有「遮断 show rule」的机制），需要用户自己把规则收进作用域块。
 #let marginal-off = state("tategaki-marginal-off", false)
 
+/// 行长（沿行方向）的上下边界（页面坐标），由 `book` / 各预设写入。
+///
+/// `inline-note` 的可断切段用它算「本列还剩多少」；没写时退回页面几何（页高减页边距）——
+/// 那在版心不等于「页面减页边距」的版式（如古籍的版框）里会偏长，注就提前换列了。
+#let line-box = state("tategaki-line-box", none)
+
 /// 正文页码：前置页（封面 / 目录）不计入正文编号。
 ///
 /// - `p`：当前物理页号（`counter(page).get().first()`）。
@@ -1048,8 +1054,18 @@
       let mg = page.margin
       let m-top = if type(mg) == dictionary { mg.top } else { mg }
       let m-bot = if type(mg) == dictionary { mg.bottom } else { mg }
-      let full = page.height - m-top - m-bot - 0.5pt
-      let remaining = page.height - m-bot - here().position().y - 0.5pt
+      // 版心不等于「页面减页边距」的版式由 `line-box` 给出真实边界。
+      let lb = line-box.get()
+      let full = if lb != none {
+        lb.bottom - lb.top - 0.5pt
+      } else {
+        page.height - m-top - m-bot - 0.5pt
+      }
+      let remaining = if lb != none {
+        lb.bottom - here().position().y - 0.5pt
+      } else {
+        page.height - m-bot - here().position().y - 0.5pt
+      }
       let out = ()
       let i = 0
       let need-open = open // 开括弧还没排

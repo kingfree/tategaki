@@ -43,7 +43,7 @@
 // `region: TW` 时居中），宏包不再做位移。
 #import "../marks.typ": as-note, circle-rule, gong, quote-block, shuming-rule, xian-mark
 #import "../source.typ": source-marks
-#import "../core.typ": inline-note, in-heading, split-heading
+#import "../core.typ": inline-note, in-heading, split-heading, line-box
 #import "../core.typ": (
   papers,
   split-2,
@@ -2094,6 +2094,8 @@
   guji-punct-judou.update((color: judou-color, size: 0.32em))
   // 版面几何（旁批、跨列续注、书耳、题签、栏外校语要读）。
   guji-geom.update(gg)
+  // 行长边界（可断夹注要读：古籍版心不等于「页面减页边距」）。
+  line-box.update((top: m.top, bottom: m.top + g.h))
 
   set page(
     width: page-size.at(0),
@@ -2203,20 +2205,25 @@
     first-line-indent: 0pt,
   )
 
-  // 标题（`= ` 卷题 / `== ` 篇题）与书名号 / 圈号：都装在标点模式之前。
+  // 标题（`= ` 卷题 / `== ` 篇题）与圈号：装在标点模式之前。
   show heading: it => guji-heading-rule(it, base: font-size)
-  show: shuming-rule.with(enable: true, color: zhu)
   show: circle-rule.with(color: zhu)
 
   // 标点模式。`show` 规则只作用于**同一个块内**后续的内容：装在 `if` 块里（块内没有后续
   // 内容）不会外泄——旧实现就是这样写的，三个模式全都没生效。所以 `body` 要放在各自的块里。
+  //
+  // 书名号规则必须装在标点模式**之后**：同一条文本上有多条正则 show 规则时，后定义的规则
+  // 先匹配（实测），句读模式会把 `《》` 丢掉，书名号就换不成波浪线了。
   if punctuation == "none" {
     show regex("[。，、；：？！「」『』《》〈〉（）【】〔〕〖〗﹁﹂﹃﹄︽︾︵︶︻︼“”‘’—…·]"): it => none
+    show: shuming-rule.with(enable: true, color: zhu)
     body
   } else if punctuation == "judou" {
     show: guji-judou.with(color: judou-color)
+    show: shuming-rule.with(enable: true, color: zhu)
     body
   } else {
+    show: shuming-rule.with(enable: true, color: zhu)
     body
   }
 }
@@ -2227,8 +2234,8 @@
 ///
 /// - `note-size`：夹注字号（两小列各占半格）。
 /// - `note-bracket`：夹注首尾括弧；刻本默认不加。
-/// - 夹注两小列**居中**（`row-align: "center"`）；放不下时按「本列剩余」切段（`inline-note`
-///   按列切段、段间由行分割器断行），每段内先右小列、后左小列。
+/// - 夹注两小列**齐头**（`row-align: "start"`，古籍夹注体例）；放不下时按「本列剩余」切段
+///   （`inline-note` 按列切段、段间由行分割器断行），每段内先右小列、后左小列。
 /// - `xian-color`：专名号颜色，默认与句读同色（朱）。
 #let guji-marks(
   note-size: 0.5em,
@@ -2252,7 +2259,7 @@
         size: note-size,
         bracket: note-bracket,
         breakable: true,
-        row-align: "center",
+        row-align: "start",
       )
     } else {
       // 带行内标记（专名号等）的注：按字组切分，既可断到下一列，又保留标记。
@@ -2261,7 +2268,7 @@
         size: note-size,
         bracket: note-bracket,
         breakable: true,
-        row-align: "center",
+        row-align: "start",
         units: guji-atoms(b).map(g => g.join()),
       )
     }
