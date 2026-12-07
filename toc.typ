@@ -23,14 +23,27 @@
 ///   core 的 `marginal-v` 画在页面前景里并把 `tcy-off` 置真，目录页码照做。多位数字躺倒；
 ///   单个数字由内核按 ttb 默认正立（与正文页码一致，不是縦中横）。
 ///
+/// `tcy-digits`：页码**不超过这么多位**时用縦中横（默认 3；`none` = 关闭，页码一律按
+/// `dir` 排）。单位数字不套 `tcy()`——内核在 ttb 里本来就把它正立；4 位以上仍侧排。
+///
 /// `tcy-off` 是**按排版顺序全局生效**的状态：写在盒子 / 代码块里也挡不住后面的内容
 /// （实测 `tcy()` 自己的 `tcy-off.update(true)` 会让后面所有自动縦中横失效）。所以排完
 /// 页码立刻把状态恢复成进来时的值，否则目录之后的正文会失去自动縦中横。
-#let toc-number(page, dir) = {
+#let toc-number(page, dir, tcy-digits: 3) = {
   // 单个数字不套 `tcy()`：内核在 ttb 里本来就把它正立，`tcy()` 反而会转成躺倒（实测）。
   // 非字符串的页码（`numbering(...)` 之类的内容块）按多位处理。
-  let multi = if type(page) == str { page.len() > 1 } else { true }
-  if dir == "upright" and multi {
+  let n = if type(page) == str { page.len() } else { none }
+  // 位数判断只管**阿拉伯数字**页码：汉字数字（`numbering("〇", n)`）在竖排里本来就逐字
+  // 正立，套 `tcy()` 反而会变成横排。
+  let digits = type(page) == str and page.clusters().all(c => c in "0123456789")
+  let upright = if dir == "upright" {
+    if n == none { true } else { n > 1 }
+  } else if tcy-digits != none and digits {
+    n > 1 and n <= tcy-digits
+  } else {
+    false
+  }
+  if upright {
     tcy(page)
   } else {
     tcy-off.update(true)
@@ -45,7 +58,7 @@
 /// 一条目录条目：标题文字 + 引导点（`it.fill`）+ 页码，包成指向正文的链接。
 ///
 /// 缩进 / 前缀交给内核的 `it.indented` / `it.prefix`，这里只换标题文字与页码。
-#let toc-entry(it, page, entry-size: 0.9em, font: none, fill: auto, number-dir: "auto", lead: 0pt) = link(
+#let toc-entry(it, page, entry-size: 0.9em, font: none, fill: auto, number-dir: "auto", number-tcy-digits: 3, lead: 0pt) = link(
   it.element.location(),
   it.indented(it.prefix(), box(width: 100% - lead, {
     set text(size: entry-size)
@@ -59,7 +72,7 @@
     title-text(it.element.body)
     let filler = if fill == auto { it.fill } else { fill }
     if filler != none { box(width: 1fr, filler) } else { h(1fr) }
-    toc-number(page, number-dir)
+    toc-number(page, number-dir, tcy-digits: number-tcy-digits)
   })),
 )
 
@@ -98,6 +111,7 @@
   font: none,
   fill: auto,
   number-dir: "auto",
+  number-tcy-digits: 3,
   lead: auto,
 ) = {
   let ind = if indent == auto { entry-size } else { indent }
@@ -120,7 +134,7 @@
     } else {
       lead
     }
-    let entry = toc-entry(it, pg, entry-size: entry-size, font: font, fill: fill, number-dir: number-dir, lead: ld)
+    let entry = toc-entry(it, pg, entry-size: entry-size, font: font, fill: fill, number-dir: number-dir, number-tcy-digits: number-tcy-digits, lead: ld)
     // 条目之间的块间距：`auto` 沿用 outline 自带的 `above` = 段内行距（竖排里
     // 每个条目正好占一个行送、落在界行上）；给数值则用它（`0pt` = 一字一格紧排）。
     let spaced = if entry-spacing == auto {
